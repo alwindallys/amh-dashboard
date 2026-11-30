@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard home mockup</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    --main: light-dark(#fff, #0D1A2B); --raised: light-dark(#F5F7FA, #10213A); --hover: light-dark(#EEF3FA, #16304D);
+    --border: light-dark(#E0E8F3, #1E3150); --border-2: light-dark(#C8D5E6, #2E4466);
+    --text: light-dark(#16161A, #E8EEF7); --text-2: light-dark(#4A4A52, #A9B8CE); --text-3: light-dark(#716D65, #7F91AB);
+    --accent: light-dark(#00356E, #8FC4FF); --accent-soft: light-dark(#EBF8FF, #16304D);
+    --good: light-dark(#13734A, #5FD39A); --bad: light-dark(#B42318, #FF8A80);
+    --shadow: 0 1px 2px rgba(15,23,42,.06), 0 8px 24px rgba(15,23,42,.08);
+    --ease: cubic-bezier(.23, 1, .32, 1);
+    font: 13px/20px system-ui, "Segoe UI", sans-serif; color: var(--text);
+    background: light-dark(#EBF8FF, #06111F); min-height: 100vh;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  .head { display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 16px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--main) 80%, transparent); backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 5; }
+  .head b { font-weight: 400; } .head span { color: var(--text-3); }
+  .page { max-width: 1040px; margin: 0 auto; padding: 36px 28px 56px; }
+  h1 { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; }
+  .sub { margin-top: 4px; color: var(--text-3); }
+  .asof { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 3px 10px; border: 1px solid color-mix(in srgb, var(--border-2) 70%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--main) 80%, transparent); backdrop-filter: blur(12px); color: var(--text-2); font-size: 12px; }
+  .asof i { width: 6px; height: 6px; border-radius: 50%; background: var(--good); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; margin-top: 28px; }
+  .card { display: flex; flex-direction: column; gap: 14px; padding: 18px; text-align: left; border: 1px solid var(--border); border-radius: 8px; background: color-mix(in srgb, var(--main) 92%, transparent); backdrop-filter: blur(12px); transition: transform 160ms var(--ease), box-shadow 160ms var(--ease), border-color 160ms var(--ease); }
+  .card:active { transform: scale(.98); }
+  @media (hover: hover) { .card:hover { border-color: var(--border-2); box-shadow: var(--shadow); } .card:hover .go { transform: translateX(3px); color: var(--accent); } }
+  .card:focus-visible, .recent button:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .top { display: flex; align-items: center; gap: 10px; }
+  .ico { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid color-mix(in srgb, var(--border-2) 70%, transparent); border-radius: 6px; background: var(--main); }
+  .ico svg, .go { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .top h2 { font-size: 15px; line-height: 20px; font-weight: 600; }
+  .go { margin-left: auto; color: var(--text-3); transition: transform 160ms var(--ease), color 160ms; }
+  .why { color: var(--text-3); min-height: 40px; }
+  .kpis { display: flex; gap: 22px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .kpi small { display: block; color: var(--text-3); font-size: 12px; line-height: 16px; }
+  .kpi strong { font-size: 20px; line-height: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .kpi em { font-style: normal; font-size: 12px; margin-left: 4px; } .up { color: var(--good); } .down { color: var(--bad); }
+  .spark { height: 36px; width: 100%; } .spark path { fill: none; stroke: var(--accent); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 32px; }
+  .row h3 { font-size: 13px; font-weight: 600; }
+  .recent { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .recent button { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--border-2) 70%, transparent); border-radius: 6px; background: var(--main); transition: background-color 100ms, transform 160ms var(--ease); }
+  .recent button:active { transform: scale(.97); }
+  @media (hover: hover) { .recent button:hover { background: var(--hover); } }
+  .recent small { color: var(--text-3); }
+  .seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid color-mix(in srgb, var(--border-2) 70%, transparent); border-radius: 8px; background: var(--raised); }
+  .seg button { height: 26px; padding: 0 12px; border-radius: 6px; color: var(--text-2); transition: background-color 150ms, color 150ms; }
+  .seg button[aria-pressed="true"] { background: var(--main); color: var(--text); box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgba(15,23,42,.06); }
+  .note { margin-top: 36px; padding-top: 14px; border-top: 1px solid var(--border); color: var(--text-3); font-size: 12px; }
+  @media (prefers-reduced-motion: reduce) { * { transition-duration: 1ms !important; } }
+</style>
+</head>
+<body>
+<header class="head"><div><span>Dashboard /</span> <b>Home</b></div><button aria-label="Customize" style="color:var(--text-2)">Customize</button></header>
+
+<main class="page">
+  <h1>Good morning, Alwin</h1>
+  <p class="sub">Pick a page to continue, or jump to where you left off.</p>
+  <span class="asof"><i></i>Data as of 19 Oct 2026</span>
+
+  <div class="cards">
+    <button class="card" onclick="void 0">
+      <div class="top"><span class="ico"><svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/></svg></span><h2>Stock</h2><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+      <p class="why">How much stock you hold, how fast it moves, and what is about to go slow.</p>
+      <svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 22 L12 18 L24 20 L36 12 L48 14 L60 8 L72 10 L84 5 L100 7"/></svg>
+      <div class="kpis"><div class="kpi"><small>Stock value</small><strong>Rp 11.4 bn</strong><em class="up">↑ 0.7%</em></div><div class="kpi"><small>Dead stock</small><strong>23.2%</strong></div></div>
+    </button>
+
+    <button class="card">
+      <div class="top"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3zM12 10v4M12 17h.01"/></svg></span><h2>Risk</h2><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+      <p class="why">What is expiring, what has not sold, and how much money is at risk.</p>
+      <svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8 L12 10 L24 9 L36 14 L48 12 L60 18 L72 16 L84 22 L100 20"/></svg>
+      <div class="kpis"><div class="kpi"><small>Expiring in 1 year</small><strong>120</strong><em class="down">↑ 1.6%</em></div><div class="kpi"><small>No sales, 3 months</small><strong>105</strong></div></div>
+    </button>
+
+    <button class="card">
+      <div class="top"><span class="ico"><svg viewBox="0 0 24 24"><path d="M20 21a8 8 0 0 0-16 0M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg></span><h2>Outlet</h2><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+      <p class="why">Revenue by customer and outlet, and who is buying more or less than last year.</p>
+      <svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20 L12 14 L24 22 L36 12 L48 13 L60 12 L72 13 L84 20 L100 14"/></svg>
+      <div class="kpis"><div class="kpi"><small>Revenue</small><strong>Rp 1.9 bn</strong><em class="up">↑ 3.9%</em></div><div class="kpi"><small>Active outlets</small><strong>20</strong></div></div>
+    </button>
+  </div>
+
+  <div class="row"><h3>Pick up where you left off</h3></div>
+  <div class="recent">
+    <button>Outlet <small>Branch: Jakarta · 1 Jan – 19 Oct</small></button>
+    <button>Stock <small>Category: Antibiotics</small></button>
+    <button>Risk <small>Expiring within 1 year</small></button>
+  </div>
+
+  <div class="row"><h3>Numbers on this page</h3>
+    <div class="seg" role="group" aria-label="Period"><button aria-pressed="true">Year to date</button><button aria-pressed="false">Last month</button></div>
+  </div>
+
+  <p class="note">Mockup only. The cards show each page's headline numbers using the page's default filters; opening a card keeps the filters you last used there.</p>
+</main>
+
+<script>
+  document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+    b.parentNode.querySelectorAll('button').forEach(o => o.setAttribute('aria-pressed', o === b));
+  });
+</script>
+</body>
+</html>

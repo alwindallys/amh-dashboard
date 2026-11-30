@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Batch list, amh Work style</title>
+<style>
+/* Tokens and list rules are copied from amh-work/src/app/app.css (Radix grays, section K "List") */
+:root {
+  --gray-1: #fcfcfc; --gray-2: #f9f9f9; --gray-3: #f0f0f0; --gray-4: #e8e8e8; --gray-5: #e0e0e0; --gray-6: #d9d9d9; --gray-9: #8d8d8d; --gray-11: #646464; --gray-12: #202020;
+  --red-11: #ce2c31; --orange-11: #bd4b00;
+  --bg: var(--gray-1); --group: var(--gray-3); --hover: var(--gray-3); --group-hover: var(--gray-4);
+  --border: var(--gray-5); --control-border: var(--gray-6); --text: var(--gray-12); --text-2: var(--gray-11); --icon-2: var(--gray-9); --focus: var(--gray-12);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --gray-1: #111111; --gray-2: #191919; --gray-3: #222222; --gray-4: #2a2a2a; --gray-5: #313131; --gray-6: #3a3a3a; --gray-9: #6e6e6e; --gray-11: #b4b4b4; --gray-12: #eeeeee; --red-11: #ff9592; --orange-11: #ffa057; }
+}
+*, ::before, ::after { box-sizing: border-box; }
+body { margin: 0; background: var(--gray-2); color: var(--text); font: 400 13px/20px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+.page { max-width: 1000px; margin: 0 auto; padding: 24px; }
+.panel { height: 600px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); overflow: hidden; }
+.muted { color: var(--text-2); } .tnum { font-variant-numeric: tabular-nums; }
+.i { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; }
+.seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--gray-3); }
+.seg button { all: unset; box-sizing: border-box; height: 24px; padding: 0 10px; border-radius: 6px; color: var(--text); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--bg); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
+.seg button:focus-visible, .sec-toggle:focus-visible, .more:focus-visible, .q:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tall { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border-radius: 8px; color: var(--text); cursor: pointer; }
+.tall:hover { background: var(--hover); } .tall:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.q { margin-left: auto; width: 200px; max-width: 100%; height: 28px; padding: 0 10px; border: 1px solid var(--control-border); border-radius: 8px; background: var(--bg); }
+.q::placeholder { color: var(--icon-2); }
+
+/* K. List */
+.scroll { flex: 1; min-height: 0; overflow: auto; }
+#list-wrap { container-type: inline-size; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#list-body { padding: 0 6px 6px; flex: 1; min-height: 0; overflow: auto; }
+.table { width: 100%; border-collapse: separate; border-spacing: 0 2px; margin-top: -2px; table-layout: fixed; font-size: 13px; }
+@container (max-width: 800px) { :is(col, th, td).c-last { width: 0 !important; padding: 0; visibility: hidden; } }
+.table thead th { position: sticky; top: 0; z-index: 2; background: linear-gradient(var(--gray-4), var(--gray-4)), var(--bg); height: 36px; padding: 0 10px; font: 400 13px/20px Inter, system-ui, sans-serif; color: var(--text); text-align: left; white-space: nowrap; }
+.table thead th:first-child { border-radius: 8px 0 0 8px; } .table thead th:last-child { border-radius: 0 8px 8px 0; }
+.hb .ar { display: inline-flex; opacity: .35; } .hb:hover .ar { opacity: 1; }
+.table thead th.n { text-align: right; }
+.hb { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; border-radius: 4px; }
+.hb:hover { color: var(--text); } .hb:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.hb svg { width: 12px; height: 12px; }
+.table td { height: 35px; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table tr[data-open] { cursor: pointer; }
+.table tr[data-open]:hover td { background: var(--hover); }
+.table tr[data-open] td:first-child { border-radius: 6px 0 0 6px; } .table tr[data-open] td:last-child { border-radius: 0 6px 6px 0; }
+.table tr[data-open]:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.table tr.group th { height: 36px; padding: 0 8px; background: color-mix(in srgb, var(--gray-2), var(--gray-3)); color: var(--text); text-align: left; font-weight: 400; border-radius: 8px; }
+.group-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sec-toggle { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 6px; cursor: pointer; flex: 1; min-width: 0; height: 36px; margin: 0 -8px; padding: 0 8px; border-radius: 8px; }
+.sec-toggle .tnum { margin: 0 2px 0 auto; } /* count sits at the right edge, in line with the numbers below */
+@media (hover: hover) and (pointer: fine) { .sec-toggle:hover { background: var(--group-hover); } }
+.chev { width: 12px; height: 12px; color: var(--icon-2); } /* same as amh Work's .sec-toggle .i */
+.sec-toggle .chev { transition: transform 120ms cubic-bezier(.23, 1, .32, 1); }
+@media (hover: hover) and (pointer: fine) { .sec-toggle:hover .chev, tr[data-open]:hover .chev { color: var(--text); } }
+.sec-toggle[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+.gsp { display: inline-block; width: 16px; }
+.gtitle { margin-left: 12px; font-weight: 400; } /* text lines up with the column text below (28px chevron column + 10px cell padding) */
+.table .indent { padding-left: 38px; }
+.xc { padding: 0 0 0 8px !important; color: var(--icon-2); }
+.xc .chev { transition: transform 120ms cubic-bezier(.23, 1, .32, 1); transform: rotate(-90deg); }
+tr[aria-expanded="true"] .xc .chev { transform: none; }
+/* rows are plain text colour like the Outlet coverage table; only expiry warnings and dead stock are tinted */
+.table { color: #18181b; } @media (prefers-color-scheme: dark) { .table { color: #fafafa; } }
+.table td.muted, .table td .muted { color: inherit; }
+.table tr.batch td.muted { color: var(--text-2); }
+.mv-Dead { color: var(--orange-11); }
+.ref-id { flex: none; width: 76px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cell .pn { overflow: hidden; text-overflow: ellipsis; }
+.n { text-align: right; }
+.late { color: var(--red-11); } .soon { color: var(--orange-11); } .ok { color: var(--icon-2); }
+.more { all: unset; box-sizing: border-box; display: block; margin: 0 0 0 38px; padding: 6px 12px; border-radius: 6px; color: var(--text-2); cursor: pointer; }
+@media (hover: hover) { .more:hover { background: var(--hover); color: var(--text); } }
+.table-foot { align-self: stretch; display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-2); }
+.empty { padding: 56px 12px; text-align: center; color: var(--text-2); }
+.empty button { margin-top: 12px; height: 28px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: 8px; background: var(--bg); cursor: pointer; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .sec-toggle .chev { transition: none; } }
+</style>
+</head>
+<body>
+<div class="page"><section class="panel" aria-label="Stock">
+  <div class="toolbar" role="toolbar" aria-label="Table options">
+    <span class="muted" id="gl">Group by</span>
+    <div class="seg" id="seg" role="group" aria-labelledby="gl"></div>
+    <button type="button" class="tall" id="tall"></button>
+    <input class="q" id="q" type="search" placeholder="Search SKU, product or branch" aria-label="Search SKU, product or branch" autocomplete="off">
+  </div>
+  <div id="list-wrap"><div id="list-body"></div><div class="table-foot"><span class="tnum" id="f1" aria-live="polite"></span><span class="tnum" id="f2"></span></div></div>
+</section></div>
+<script>
+const rnd = (a => () => (a = (a + 0x6D2B79F5) | 0, (Math.imul(a ^ a >>> 15, 1 | a) >>> 0) / 4294967296))(11);
+const DAY = 864e5, today = new Date(); today.setHours(0, 0, 0, 0);
+const products = [["Cooking oil 1 L", "bottle"], ["Instant noodles 85 g", "pack"], ["Mineral water 600 ml", "bottle"], ["Sweet soy sauce 600 ml", "bottle"], ["Biscuits 120 g", "pack"], ["UHT milk 1 L", "carton"], ["Coffee sachet 25 g", "box"], ["Tea bags 25 s", "box"], ["Laundry detergent 800 g", "pack"], ["Shampoo 170 ml", "bottle"], ["Toothpaste 120 g", "tube"], ["Table salt 500 g", "pack"]];
+const branches = ["Jakarta", "Bandung", "Surabaya", "Medan", "Makassar"];
+// one row per product at a branch: nearest expiry is its earliest batch
+const DATA = branches.flatMap(branch => products.map(([product, unit], i) => {
+  const batches = Array.from({ length: 1 + Math.floor(rnd() * 4) }, (_, n) => ({ batch: "B" + (2400 + Math.floor(rnd() * 90)) + "-" + String(100 + Math.floor(rnd() * 900)), qty: 20 + Math.floor(rnd() * 1400), exp: +today + (Math.floor(rnd() * 330) - 30) * DAY })).sort((a, b) => a.exp - b.exp);
+  return { branch, product, unit, sku: "SKU-" + String(1001 + i), batches, qty: batches.reduce((a, b) => a + b.qty, 0), last: rnd() < .08 ? null : +today - Math.floor(rnd() * 40) * DAY, exp: (batches.find(b => b.exp >= +today) || batches[0]).exp, late: batches.some(b => b.exp < +today) };
+}));
+// seeded sales rate per product at a branch; dead = no sales for a year. Server sends the class in production (median needs every branch)
+DATA.forEach(o => { o.rate = rnd() < .07 ? 0 : 1 + Math.floor(rnd() * 100); if (!o.rate) o.last = +today - (370 + Math.floor(rnd() * 200)) * DAY; });
+for (const [, l] of Map.groupBy(DATA, o => o.sku)) {
+  const r = l.filter(o => o.rate).map(o => o.rate).sort((a, b) => a - b), med = r.length ? (r[r.length - 1 >> 1] + r[r.length >> 1]) / 2 : 0;
+  l.forEach(o => o.mv = !o.rate ? "Dead" : o.rate >= med ? "Fast moving" : "Slow moving");
+}
+const MVTITLE = { "Slow moving": "Slow moving: sells below the median across branches", Dead: "Dead: no sales in over a year", "Fast moving": "Fast moving" };
+const fmt = n => n.toLocaleString("en-US"), esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const days = o => o.exp == null ? Infinity : Math.round((o.exp - +today) / DAY);
+const date = t => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const ago = t => { const d = Math.round((+today - t) / DAY); return d === 0 ? "Today" : d === 1 ? "Yesterday" : span(d) + " ago"; };
+const span = d => d < 60 ? plural(d, "day") : d < 700 ? plural(Math.round(d / 30), "month") : plural(Math.round(d / 365), "year");
+const until = d => d < 0 ? "Expired" : d === 0 ? "Today" : `${span(d)} left`;
+const plural = (n, w) => `${n} ${n === 1 ? w : w + "s"}`;
+const bucket = d => d < 0 ? 0 : d <= 30 ? 1 : d <= 90 ? 2 : 3;
+const BUCKET = ["Expired", "Within 30 days", "Within 3 months", "Later"], CLS = ["late", "soon", "ok", "ok"];
+const ic = (p, c = "") => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const LIMIT = 25, NC = 7;
+const MOVE = ["Fast moving", "Slow moving", "Dead"];
+const st = { sort: "exp", dir: 1, by: "Branch", q: "", open: new Set(), closed: new Set(), more: new Map() };
+
+const noSku = () => st.by === "Product"; // the SKU is in the group title, so the column would repeat it
+const hidden = () => st.by === "Branch" ? "branch" : st.by === "Product" ? "product" : "";
+const row = o => {
+  const hide = hidden();
+  const d = days(o), k = bucket(d), id = o.branch + o.sku, on = st.open.has(id);
+  const text = (hide === "branch" ? 0 : 1) + (noSku() ? 0 : 1) + (hide === "product" ? 0 : 1); // text columns before Quantity; the batch ID always takes the first
+  const mvc = o.mv.split(" ")[0];
+  const exp = (d, k) => `<span class="${k < 2 ? CLS[k] : ""}">${until(d)}</span>`;
+  const kids = on ? o.batches.map(b => { const bd = Math.round((b.exp - +today) / DAY); return `<tr class="batch"><td></td><td class="muted tnum">${b.batch}</td>${"<td></td>".repeat(text - 1)}<td class="n tnum">${fmt(b.qty)} <span class="muted">${o.unit}</span></td><td class="c-last"></td><td class="n tnum" title="${date(b.exp)}">${exp(bd, bucket(bd))}</td></tr>`; }).join("") : "";
+  return `<tr data-open data-nav data-x="${id}" tabindex="0" aria-expanded="${on}" aria-label="${o.branch}, ${o.sku}, ${esc(o.product)}, ${fmt(o.qty)} ${o.unit}s in ${plural(o.batches.length, "batch")}, ${o.mv}, nearest expiry ${until(d)}">
+    <td class="xc">${ic('<path d="m6 9 6 6 6-6"/>', "chev")}</td>
+    ${hide === "branch" ? "" : `<td class="mv-${mvc}" title="${MVTITLE[o.mv]}">${o.branch}</td>`}
+    ${noSku() ? "" : `<td class="muted tnum">${o.sku}</td>`}
+    ${hide === "product" ? "" : `<td${hide === "branch" ? ` class="mv-${mvc}" title="${MVTITLE[o.mv]}"` : ""}><span class="pn">${esc(o.product)}</span></td>`}
+    <td class="n tnum">${fmt(o.qty)} <span class="muted">${o.unit}</span></td>
+    <td class="c-last n muted" title="${o.last == null ? "" : date(o.last)}">${o.last == null ? "" : ago(o.last)}</td>
+    <td class="n tnum exp" title="${date(o.exp)}">${exp(d, k)}</td></tr>${kids}`;
+};
+function groups(l) {
+  if (st.by === "None") return [{ key: "", l }];
+  if (st.by === "Expiry") return BUCKET.map((key, i) => ({ key, l: l.filter(o => o.exp != null && bucket(days(o)) === i) })).filter(g => g.l.length);
+  if (st.by === "Movement") return MOVE.map(key => ({ key, l: l.filter(o => o.mv === key) })).filter(g => g.l.length);
+  const f = st.by === "Product" ? "product" : "branch";
+  return [...Map.groupBy(l, o => o[f])].map(([key, l]) => ({ key, l }));
+}
+function draw() {
+  const q = st.q.trim().toLowerCase();
+  const l = DATA.filter(o => !q || (o.sku + o.product + o.branch).toLowerCase().includes(q)).sort((a, b) => { const v = o => o[st.sort] ?? (st.dir > 0 ? Infinity : -Infinity); return (v(a) > v(b) ? 1 : v(a) < v(b) ? -1 : 0) * st.dir; });
+  const body = document.getElementById("list-body");
+  const TH = (k, t, c = "") => `<th class="${c}" aria-sort="${st.sort === k ? (st.dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="hb" data-sort="${k}">${t}${st.sort === k ? ic(st.dir > 0 ? '<path d="m18 15-6-6-6 6"/>' : '<path d="m6 9 6 6 6-6"/>') : `<span class="ar">${ic('<path d="m7 15 5 5 5-5M7 9l5-5 5 5"/>')}</span>`}</button></th>`;
+  const head = `<thead><tr><th><span class="sr-only">Expand</span></th>${hidden() === "branch" ? "" : TH("branch", "Branch")}${noSku() ? "" : TH("sku", "SKU")}${hidden() === "product" ? "" : TH("product", "Product")}${TH("qty", "Quantity", "n")}${TH("last", "Activity", "c-last n")}${TH("exp", "Expiry", "n")}</tr></thead>`;
+  const cols = `<colgroup><col style="width:28px">${hidden() === "branch" ? "" : (hidden() === "product" ? "<col>" : `<col style="width:96px">`)}${noSku() ? "" : '<col style="width:92px">'}${hidden() === "product" ? "" : "<col>"}<col style="width:120px"><col class="c-last" style="width:144px"><col style="width:144px"></colgroup>`;
+  const moreRow = (k, left) => `<tr><td colspan="${NC - (hidden() ? 1 : 0) - (noSku() ? 1 : 0)}" style="padding:0"><button class="more" data-more="${esc(k)}" data-nav>Show ${Math.min(LIMIT, left)} more of ${left}</button></td></tr>`;
+  body.innerHTML = l.length ? `<table class="table">${cols}${head}${groups(l).map(g => {
+    const shut = st.closed.has(st.by + g.key), shown = st.more.get(st.by + g.key) || LIMIT, left = g.l.length - shown;
+    const top = g.key ? `<tr class="group"><th colspan="${NC - (hidden() ? 1 : 0) - (noSku() ? 1 : 0)}"><div class="group-head"><button type="button" class="sec-toggle" data-nav data-g="${esc(g.key)}" aria-expanded="${!shut}">${ic('<path d="m6 9 6 6 6-6"/>', "chev")}<span class="gtitle">${st.by === "Product" ? `${esc(g.l[0].sku)}<span class="gsp"></span>${esc(g.key)}` : esc(g.key)}</span><span class="muted tnum">${g.l.length}</span></button></div></th></tr>` : "";
+    return `<tbody>${top}${shut ? "" : g.l.slice(0, shown).map(row).join("") + (left > 0 ? moreRow(g.key, left) : "")}</tbody>`;
+  }).join("")}</table>` : `<div class="empty"><p>No stock matches.</p><button type="button" id="clear">Clear search</button></div>`;
+  const gs = groups(l), keys = gs[0]?.key ? gs.map(g => st.by + g.key) : null;
+  all = { keys, ids: l.map(o => o.branch + o.sku) };
+  const some = keys ? keys.some(k => !st.closed.has(k)) : all.ids.some(k => st.open.has(k));
+  tall.textContent = some ? "Collapse all" : "Expand all";
+  document.getElementById("f1").textContent = plural(l.length, "item");
+  document.getElementById("f2").textContent = `${l.filter(o => o.late).length} with expired batches`;
+  document.getElementById("clear")?.addEventListener("click", () => { st.q = ""; document.getElementById("q").value = ""; draw(); document.getElementById("q").focus(); });
+}
+let all = { keys: null, ids: [] };
+const tall = document.getElementById("tall");
+tall.onclick = () => { const some = tall.textContent === "Collapse all"; if (all.keys) all.keys.forEach(k => some ? st.closed.add(k) : st.closed.delete(k)); else all.ids.forEach(k => some ? st.open.delete(k) : st.open.add(k)); draw(); };
+const seg = document.getElementById("seg");
+seg.innerHTML = ["Branch", "Product", "Expiry", "Movement", "None"].map(b => `<button type="button" data-by="${b}" aria-pressed="${b === st.by}">${b}</button>`).join("");
+seg.onclick = e => { const b = e.target.closest("[data-by]"); if (!b) return; st.by = b.dataset.by; seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); draw(); };
+document.getElementById("q").oninput = e => { st.q = e.target.value; draw(); };
+const list = document.getElementById("list-body");
+list.onclick = e => {
+  const so = e.target.closest("[data-sort]"); if (so) { const k = so.dataset.sort; const off = st.sort === k && st.dir < 0; st.dir = st.sort === k ? -st.dir : 1; st.sort = off ? null : k; draw(); list.querySelector(`[data-sort="${k}"]`)?.focus(); return; }
+  const g = e.target.closest("[data-g]"), m = e.target.closest("[data-more]"), x = e.target.closest("[data-x]");
+  if (g) { const k = st.by + g.dataset.g; st.closed.has(k) ? st.closed.delete(k) : st.closed.add(k); draw(); list.querySelector(`[data-g="${CSS.escape(g.dataset.g)}"]`)?.focus(); }
+  else if (x) { const k = x.dataset.x; st.open.has(k) ? st.open.delete(k) : st.open.add(k); draw(); list.querySelector(`[data-x="${k}"]`)?.focus(); }
+  else if (m) { const k = st.by + m.dataset.more; st.more.set(k, (st.more.get(k) || LIMIT) + LIMIT); draw(); list.querySelector(`[data-more="${CSS.escape(m.dataset.more)}"]`)?.focus(); }
+};
+list.onkeydown = e => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-x]")) { e.preventDefault(); e.target.click(); return; }
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+  const nav = [...list.querySelectorAll("[data-nav]")], i = nav.indexOf(document.activeElement);
+  if (i < 0) return;
+  e.preventDefault();
+  nav[e.key === "Home" ? 0 : e.key === "End" ? nav.length - 1 : Math.max(0, Math.min(nav.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))].focus();
+};
+draw();
+</script>
+</body>
+</html>

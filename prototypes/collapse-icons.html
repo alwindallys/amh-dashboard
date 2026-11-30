@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collapse all icons</title>
+<style>
+  :root { --bg: #f7f7f8; --surface: #fff; --line: #e3e3e8; --text: #18181b; --muted: #6b6b76; --accent: #3b5bdb; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #121214; --surface: #1b1b1f; --line: #2c2c33; --text: #ececf0; --muted: #9a9aa6; --accent: #8da2ff; } }
+  body { margin: 0; padding: 32px 16px; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
+  p.lead { margin: 0 0 20px; color: var(--muted); }
+  .row { display: grid; grid-template-columns: 1fr auto auto; gap: 20px; align-items: center; padding: 14px 16px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+  .row h2 { font-size: 14px; font-weight: 600; margin: 0; } .row p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  .st { display: grid; justify-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+  .b { box-sizing: border-box; min-width: 36px; height: 36px; padding: 2px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 10px; background-color: var(--surface); background-clip: content-box, border-box; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+  .b.t { padding: 2px 12px; gap: 6px; }
+  .b:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .b svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .b.t svg { width: 14px; height: 14px; }
+  @media (hover: hover) and (pointer: fine) { .b:hover { background-image: linear-gradient(color-mix(in srgb, var(--text) 6%, transparent), color-mix(in srgb, var(--text) 6%, transparent)); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Collapse all, no motion</h1>
+  <p class="lead">Each option in its two states: some groups open (a click folds them), and all closed (a click unfolds them).</p>
+
+  <div class="row"><div><h2>Rows with chevrons</h2><p>A list of groups with a chevron pair beside it.</p></div>
+    <div class="st"><button class="b" aria-label="Collapse all"><svg viewBox="0 0 24 24"><path d="M3 6h10M3 12h10M3 18h10"/><path d="m16 8 3 3 3-3"/><path d="m16 16 3-3 3 3"/></svg></button>Folds</div>
+    <div class="st"><button class="b" aria-label="Expand all"><svg viewBox="0 0 24 24"><path d="M3 6h10M3 12h10M3 18h10"/><path d="m16 11 3-3 3 3"/><path d="m16 13 3 3 3-3"/></svg></button>Unfolds</div></div>
+
+  <div class="row"><div><h2>Box with minus or plus</h2><p>The tree habit from code editors.</p></div>
+    <div class="st"><button class="b" aria-label="Collapse all"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12h7"/></svg></button>Folds</div>
+    <div class="st"><button class="b" aria-label="Expand all"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12h7M12 8.5v7"/></svg></button>Unfolds</div></div>
+
+  <div class="row"><div><h2>Group chevron</h2><p>The chevron the group headers use: down when open, right when closed.</p></div>
+    <div class="st"><button class="b" aria-label="Collapse all"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>Folds</div>
+    <div class="st"><button class="b" aria-label="Expand all"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>Unfolds</div></div>
+
+  <div class="row"><div><h2>Text button</h2><p>Says what it does, in the same voice as the Group by label.</p></div>
+    <div class="st"><button class="b t">Collapse all</button>Folds</div>
+    <div class="st"><button class="b t">Expand all</button>Unfolds</div></div>
+
+  <div class="row"><div><h2>Text with chevrons</h2><p>The same, with the in or out chevrons in front.</p></div>
+    <div class="st"><button class="b t"><svg viewBox="0 0 24 24"><path d="m7 4 5 5 5-5"/><path d="m7 20 5-5 5 5"/></svg>Collapse all</button>Folds</div>
+    <div class="st"><button class="b t"><svg viewBox="0 0 24 24"><path d="m7 9 5-5 5 5"/><path d="m7 15 5 5 5-5"/></svg>Expand all</button>Unfolds</div></div>
+
+  <div class="row"><div><h2>Corner brackets</h2><p>Your first one. Brackets at the corners to unfold, turned inward to fold. It is also the full-screen icon in the app.</p></div>
+    <div class="st"><button class="b" aria-label="Collapse all"><svg viewBox="0 0 24 24"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg></button>Folds</div>
+    <div class="st"><button class="b" aria-label="Expand all"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>Unfolds</div></div>
+
+  <div class="row"><div><h2>Diagonal arrows</h2><p>Your second one. Two arrows pointing out to unfold, in to fold.</p></div>
+    <div class="st"><button class="b" aria-label="Collapse all"><svg viewBox="0 0 24 24"><path d="m14 10 7-7M20 10h-6V4M3 21l7-7M4 14h6v6"/></svg></button>Folds</div>
+    <div class="st"><button class="b" aria-label="Expand all"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>Unfolds</div></div>
+
+  <div class="row"><div><h2>Four arrows</h2><p>Your third one. Four arrows pointing out to the corners to unfold, in to fold.</p></div>
+    <div class="st"><button class="b" aria-label="Collapse all"><svg viewBox="0 0 24 24"><path d="m3 3 5 5M8 3v5H3M21 3l-5 5M16 3v5h5M3 21l5-5M3 16h5v5M21 21l-5-5M21 16h-5v5"/></svg></button>Folds</div>
+    <div class="st"><button class="b" aria-label="Expand all"><svg viewBox="0 0 24 24"><path d="M3 9V3h6M3 3l5 5M15 3h6v6M21 3l-5 5M3 15v6h6M3 21l5-5M21 15v6h-6M21 21l-5-5"/></svg></button>Unfolds</div></div>
+
+  <div class="row"><div><h2>Tree lines</h2><p>A parent line with its children indented below, or the parents alone.</p></div>
+    <div class="st"><button class="b" aria-label="Collapse all"><svg viewBox="0 0 24 24"><path d="M4 6h16M10 12h10M10 18h10"/></svg></button>Folds</div>
+    <div class="st"><button class="b" aria-label="Expand all"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/></svg></button>Unfolds</div></div>
+</main>
+</body>
+</html>

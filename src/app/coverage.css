@@ -1,0 +1,148 @@
+/* Ports of the amhinsight chart cards: white surface, hard-coded light palette, Manrope */
+.lib-card { background: #fff; color: #00356E; font-family: Manrope, sans-serif; border-radius: 6px; box-shadow: 0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -2px rgba(0,0,0,.1); }
+.lib-card > header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 16px 0; }
+/* Same title as every other panel (.tile h3); the 28px line centers it on the 28px panel buttons */
+.lib-card h3 { margin: 0; font-size: 15px; line-height: 28px; font-weight: 500; color: var(--muted); }
+.lib-card header p { margin-top: 4px; font-size: 15px; line-height: 20px; opacity: .8; }
+.lib-rel { position: relative; }
+.lib-pointer, .lib-pointer * { cursor: pointer !important; }
+.lib-empty { display: flex; min-height: 160px; align-items: center; justify-content: center; padding: 32px 16px; text-align: center; font-size: 15px; color: #64748B; background: rgba(241,245,249,.4); border-radius: 6px; }
+.lib-fc-legend { position: absolute; top: 8px; right: 24px; z-index: 10; display: flex; align-items: center; gap: 16px; }
+.lib-fc-legend.center { right: auto; left: 50%; transform: translateX(-50%); }
+.lib-fc-legend button { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; cursor: pointer; transition: opacity .15s; }
+.lib-fc-legend span { font: 300 14px Manrope, sans-serif; color: #6B7A90; }
+/* The global svg icon rule must not reach the chart's own svg */
+.lib-chart svg { width: 100%; height: 100%; flex: initial; fill: initial; stroke: initial; stroke-width: initial; stroke-linecap: initial; stroke-linejoin: initial; }
+.lib-yoy-pick { display: flex; align-items: center; gap: 6px; font: 400 14px Manrope, sans-serif; color: #5b6b84; }
+.lib-year { font: 500 14px Manrope, sans-serif; background: rgba(255,255,255,.7); border: 1px solid rgba(226,232,240,.9); border-radius: 6px; padding: 3px 6px; cursor: pointer; }
+.lib-ytd { position: absolute; top: 6px; right: 26px; font: 500 15px Manrope, sans-serif; color: #5b6b84; }
+.lib-ytd.up { color: #047857; }
+.lib-ytd.down { color: #be123c; }
+
+/* Coverage map port: Leaflet marker view and ECharts territory view */
+.cov { padding: 16px; font-family: Manrope, sans-serif; }
+.cov-tile svg { flex: initial; fill: initial; stroke: initial; stroke-width: initial; stroke-linecap: initial; stroke-linejoin: initial; }
+.cov-seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid rgba(226,232,240,.9); border-radius: 8px; background: rgba(241,245,249,.7); backdrop-filter: blur(8px); }
+.cov-seg button { border: 0; background: none; border-radius: 6px; padding: 4px 12px; font: 500 14px Manrope, sans-serif; color: #5b6b84; cursor: pointer; transition: background .15s, color .15s; }
+.cov-seg button.on { background: #fff; color: #00356E; box-shadow: 0 1px 2px rgba(15,23,42,.12); }
+.cov-seg-sm button { padding: 2px 10px; font-size: 13px; }
+.cov-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.cov-tile { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid rgba(226,232,240,.9); border-radius: 10px; background: rgba(255,255,255,.7); cursor: pointer; text-align: left; transition: opacity .15s, border-color .15s; font-family: inherit; }
+.cov-tile:hover { border-color: #cbd5e1; }
+.cov-tile.dim { opacity: .45; }
+.cov-ring { width: 36px; height: 36px; flex: none; transform: rotate(-90deg); }
+.cov-tile-text { display: flex; flex-direction: column; min-width: 0; }
+.cov-tile-name { font-size: 13px; color: #64748b; }
+.cov-tile-count { font-size: 15px; display: flex; gap: 3px; align-items: baseline; }
+.cov-tile-count b { font-weight: 600; }
+.cov-tile-count i, .cov-tile-count em { font-style: normal; color: #64748b; }
+.cov-selected { margin-top: 10px; font-size: 14px; color: #5b6b84; }
+.cov-selected button { border: 0; background: none; padding: 0; color: #1F8CFF; cursor: pointer; font: inherit; }
+.cov-frame { position: relative; margin-top: 12px; height: 460px; overflow: hidden; border: 1px solid rgba(226,232,240,.9); border-radius: 10px; background: #eef4f7; }
+@media (min-width: 640px) { .cov-frame { height: 560px; } }
+/* The 12px is the gap under the status tiles; the territory view has none, so it must not add to the top padding */
+.cov-frame:first-child { margin-top: 0; }
+.cov-leaflet, .cov-territory, .cov-territory-canvas { position: absolute; inset: 0; }
+.cov-message { display: flex; height: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 16px; text-align: center; font-size: 14px; color: #64748b; }
+.cov-message p { margin: 0; }
+.cov-message-title { font-size: 15px; font-weight: 500; color: #334155; }
+.cov-territory-mode { position: absolute; left: 12px; top: 12px; z-index: 5; }
+.cov-legend { position: absolute; right: 12px; top: 12px; z-index: 5; display: flex; flex-direction: column; gap: 2px; padding: 6px; border: 1px solid rgba(226,232,240,.9); border-radius: 10px; background: rgba(255,255,255,.75); backdrop-filter: blur(8px); }
+.cov-legend button { display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 2px 6px; font: 400 13px Manrope, sans-serif; color: #334155; cursor: pointer; }
+.cov-legend .off { color: #94a3b8; text-decoration: line-through; }
+
+.leaflet-container { z-index: 0; font-family: Manrope, sans-serif; }
+/* the host's icon rule sizes every svg to 16px; Leaflet sets the overlay svg size by attribute */
+.leaflet-overlay-pane svg { width: auto; height: auto; fill: none; stroke: none; max-width: none; }
+.leaflet-tooltip, .leaflet-control { font-family: Manrope, sans-serif; }
+.outlet-marker { display: block; border-radius: 9999px; opacity: .95; box-shadow: 0 2px 7px rgba(15,23,42,.28); transform-box: fill-box; transform-origin: center; transition: transform 260ms cubic-bezier(.22,1,.36,1), opacity 220ms ease-out; }
+.outlet-marker:hover { transform: scale(1.22); opacity: 1; }
+.outlet-branch-marker-icon { background: transparent !important; border: 0 !important; }
+.outlet-branch-marker { display: block; opacity: .95; filter: drop-shadow(0 1px 4px rgba(15,23,42,.7)); transform-box: fill-box; transform-origin: center; transition: transform 260ms cubic-bezier(.22,1,.36,1), opacity 220ms ease-out; }
+.outlet-branch-marker:hover { transform: scale(1.08); opacity: 1; }
+/* The host's global svg icon rule would override the icon's stroke attributes */
+.outlet-branch-marker svg { width: 18px; height: 18px; flex: initial; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* leaflet.css loads after this sheet and sets display:block on marker icons, so the extra class keeps the grid centering */
+.leaflet-marker-icon.outlet-cluster { display: grid; place-items: center; box-sizing: border-box; border: 0; border-radius: 9999px; background: #334155; color: #fff; box-shadow: 0 3px 10px rgba(15,23,42,.24); font: 600 13px/1 Manrope, sans-serif; text-align: center; }
+.outlet-cluster-medium { font-size: 14px; }
+.outlet-cluster-large { font-size: 15px; }
+.leaflet-marker-icon.outlet-cluster-active { background: #0891b2; }
+.leaflet-marker-icon.outlet-cluster-inactive { background: #f43f5e; }
+.leaflet-marker-icon.outlet-cluster-closed { background: #64748b; }
+.leaflet-marker-icon.outlet-cluster-prospect { background: #f59e0b; }
+.leaflet-marker-icon.outlet-cluster-mixed { background: #fff; color: #334155; }
+.outlet-cluster > span { display: block; }
+.outlet-marker-tooltip, .outlet-marker-popup .leaflet-popup-content { box-sizing: border-box; width: max-content !important; min-width: 180px; max-width: 300px; white-space: normal; overflow-wrap: anywhere; padding: 11px 13px; border: 1px solid #e2e8f0; border-radius: 10px; animation: outlet-tooltip-in 180ms ease-out; }
+.outlet-cluster-tooltip { width: max-content; white-space: normal; overflow-wrap: anywhere; padding: 11px 13px; border-radius: 10px; animation: outlet-tooltip-in 180ms ease-out; min-width: 160px; max-width: min(240px, calc(100vw - 48px)); }
+.outlet-marker-tooltip.outlet-tooltip-disabled { pointer-events: none; opacity: 0 !important; animation: none !important; }
+.outlet-marker-tooltip-active, .outlet-marker-popup-active .leaflet-popup-content { border-color: #0891b2; }
+.outlet-marker-tooltip-inactive, .outlet-marker-popup-inactive .leaflet-popup-content { border-color: #f43f5e; }
+.outlet-marker-tooltip-closed, .outlet-marker-popup-closed .leaflet-popup-content { border-color: #64748b; }
+.outlet-marker-tooltip-prospect, .outlet-marker-popup-prospect .leaflet-popup-content { border-color: #f59e0b; }
+.outlet-marker-popup .leaflet-popup-content-wrapper { padding: 0; border-radius: 10px; box-shadow: 0 8px 24px rgb(15 23 42 / 14%); user-select: text; }
+.outlet-marker-popup .leaflet-popup-content { margin: 0; user-select: text; cursor: text; }
+.outlet-marker-popup .leaflet-popup-tip-container { display: none; }
+.outlet-marker-tooltip::before, .outlet-cluster-tooltip::before { display: none; }
+@keyframes outlet-tooltip-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .outlet-marker { transition: none; } }
+
+/* Route planner and reset view */
+.cov-pill { position: absolute; top: 12px; z-index: 30; display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 0; border-radius: 10px; background: #fff; box-shadow: 0 4px 6px -1px rgba(0,0,0,.1), 0 2px 4px -2px rgba(0,0,0,.1); font: 400 13px Manrope, sans-serif; color: #334155; cursor: pointer; transition: background-color .15s, box-shadow .15s, transform .15s; }
+.cov-pill:hover { background: #f8fafc; box-shadow: 0 10px 15px -3px rgba(0,0,0,.1), 0 4px 6px -4px rgba(0,0,0,.1); }
+.cov-pill svg, .cov-route svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cov-pill-route { left: 50%; transform: translateX(-50%); }
+.cov-pill-reset { right: 12px; }
+.cov-route { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 40; width: 360px; max-width: calc(100% - 24px); padding: 12px; border: 1px solid rgba(226,232,240,.9); border-radius: 10px; background: #fff; box-shadow: 0 10px 15px -3px rgba(0,0,0,.1), 0 4px 6px -4px rgba(0,0,0,.1); font-family: Manrope, sans-serif; color: #334155; }
+.cov-route-head { display: flex; justify-content: space-between; gap: 8px; }
+.cov-route-title { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 500; color: #0f172a; }
+.cov-route-title svg { color: #0891b2; }
+.cov-route-head p { margin: 4px 0 0; font-size: 13px; color: #64748b; }
+.cov-route-icons { display: flex; gap: 2px; align-items: flex-start; }
+.cov-route-icons button { border: 0; background: none; padding: 4px; border-radius: 6px; color: #64748b; cursor: pointer; }
+.cov-route-icons button:hover { background: #f1f5f9; color: #0f172a; }
+.cov-route-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.cov-seg button svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
+.cov-route-stops { display: grid; gap: 8px; margin-top: 8px; }
+.cov-route-field { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 10px; height: 34px; border: 1px solid rgba(226,232,240,.9); border-radius: 8px; background: rgba(241,245,249,.5); }
+.cov-route-field.active { border-color: #0891b2; background: #fff; box-shadow: 0 0 0 2px rgba(8,145,178,.12); }
+.cov-route-badge { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 999px; background: #64748b; color: #fff; font-size: 12px; flex: none; }
+.cov-route-field input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: 400 13px Manrope, sans-serif; color: #0f172a; }
+.cov-route-field ul { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; margin: 0; padding: 4px; list-style: none; border: 1px solid rgba(226,232,240,.9); border-radius: 8px; background: #fff; box-shadow: 0 8px 24px rgb(15 23 42 / 14%); }
+.cov-route-field li { padding: 6px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+.cov-route-field li:hover, .cov-route-field li[aria-selected="true"] { background: #f1f5f9; }
+.cov-route-alts { display: grid; gap: 6px; margin-top: 8px; }
+.cov-route-alts button { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border: 1px solid rgba(226,232,240,.9); border-radius: 8px; background: #fff; text-align: left; font: 400 13px Manrope, sans-serif; color: #64748b; cursor: pointer; }
+.cov-route-alts button:hover { border-color: rgba(8,145,178,.3); }
+.cov-route-alts button.on { border-color: rgba(8,145,178,.4); background: rgba(8,145,178,.05); color: #0f172a; box-shadow: 0 0 0 1px rgba(8,145,178,.1); }
+.cov-route-alts button span { display: flex; flex-direction: column; gap: 2px; }
+.cov-route-alts button .r { text-align: right; font-variant-numeric: tabular-nums; }
+.cov-route-alts b { font-weight: 500; }
+.cov-route-alts i { font-style: normal; color: #64748b; }
+.cov-route-swap { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 6px 8px; border-radius: 6px; font: 400 13px Manrope, sans-serif; color: #64748b; cursor: pointer; }
+.cov-route-swap:hover { background: #f1f5f9; color: #0f172a; }
+.cov-route-swap:disabled { opacity: .4; pointer-events: none; }
+.outlet-route-summary-tooltip { border: 1px solid #cbd5e1; border-radius: 7px; background: rgba(255,255,255,.96); padding: 7px 9px; color: #64748b; box-shadow: 0 3px 10px rgba(15,23,42,.16); font-size: 14px; line-height: 1.45; pointer-events: none; }
+.outlet-route-summary-tooltip strong, .outlet-route-summary-tooltip span { display: block; white-space: nowrap; }
+.outlet-route-summary-tooltip strong { color: #0f172a; font-weight: 500; }
+.outlet-route-summary-tooltip span { font-size: 13px; }
+.outlet-route-summary-tooltip.leaflet-tooltip-top::before { border-top-color: #fff; }
+.outlet-route-line-alternative-hit, .outlet-route-line-alternative-hit:focus { outline: none !important; }
+.cov-leaflet.outlet-route-picking, .cov-leaflet.outlet-route-picking.leaflet-grab, .cov-leaflet.outlet-route-picking .leaflet-interactive { cursor: crosshair !important; }
+.outlet-route-endpoint-icon { background: transparent !important; border: 0 !important; }
+.outlet-route-endpoint { display: flex; width: 28px; height: 28px; align-items: center; justify-content: center; border-radius: 9999px; border: 1px solid #fff; color: #fff; font-size: 13px; font-weight: 400; box-shadow: 0 2px 8px rgba(15,23,42,.28); }
+.lib-pal { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+
+/* Outlet coverage as a panel: the card fills the tile (no second frame) and the map takes the height that is left */
+.tile:has(> .covpanel) { padding: 0; }
+.covpanel { flex: 1; min-height: 0; display: flex; }
+.covpanel .lib-card { flex: 1; min-width: 0; display: flex; flex-direction: column; border-radius: 12px; box-shadow: none; background: transparent; }
+.covpanel .lib-card-body { flex: 1; min-height: 0; }
+.covpanel .cov, .covpanel .covtable { height: 100%; display: flex; flex-direction: column; padding: 12px 16px 16px; box-sizing: border-box; }
+.covpanel .covtable { color: var(--text); }
+.covpanel .covtable .tw { margin-top: 0; }
+.covpanel .cov-frame { flex: 1; height: auto; min-height: 160px; }
+/* In a library card the card already names the panel, so the panel's own header goes */
+.pt .lib-card > header { display: none; }
+/* The tile's buttons centre on the card title's line (12px padding + half a 24px line) and keep the icon off the baseline */
+.tile:has(> .covpanel) .tacts { top: 10px; }
+.tacts button svg { display: block; }

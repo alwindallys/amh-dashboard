@@ -1,0 +1,824 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#f6f7f9" />
+<title>AMH · Monitor</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f6f7f9;
+    --panel: #fff;
+    --sidebar: #fbfbfc;
+    --ink: #20232a;
+    --muted: #747b87;
+    --faint: #a1a6b0;
+    --line: #e8eaf0;
+    --line-strong: #d9dce5;
+    --hover: #f7f8fa;
+    --blue: #5366c7;
+    --blue-soft: #eff1ff;
+    --blue-ink: #4659bb;
+    --green: #24865c;
+    --green-soft: #eaf6ef;
+    --amber: #ac6c0b;
+    --amber-soft: #fff4df;
+    --red: #c84d4b;
+    --red-soft: #fff0ef;
+    --teal: #159b9d;
+    --shadow: 0 10px 30px rgba(31, 38, 58, .08);
+    --radius: 12px;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { color: var(--ink); background: var(--page); font-size: 13px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+  button, select { color: inherit; font: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .app { min-height: 100vh; display: grid; grid-template-columns: 224px minmax(0, 1fr); }
+  .sidebar { min-height: 100vh; display: flex; flex-direction: column; padding: 18px 12px 12px; background: var(--sidebar); border-right: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 2px 9px 22px; }
+  .brand-mark { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: white; background: #5266c8; font-size: 11px; font-weight: 750; letter-spacing: -.4px; box-shadow: 0 3px 8px rgba(82,102,200,.2); }
+  .brand-name { font-size: 14px; font-weight: 650; letter-spacing: -.2px; }
+  .brand-sub { display: block; margin-top: 1px; color: var(--muted); font-size: 10px; font-weight: 450; }
+  .side-label { padding: 12px 10px 6px; color: var(--faint); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .nav { display: grid; gap: 3px; }
+  .nav-link { min-height: 36px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 8px; color: #555c69; text-decoration: none; }
+  .nav-link:hover { background: #f0f1f4; color: var(--ink); }
+  .nav-link.active { color: #33469f; background: #eef0fb; font-weight: 600; }
+  .nav-link svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+  .nav-child { margin: 1px 0 6px 28px; padding: 6px 10px; border-left: 1px solid var(--line-strong); color: var(--muted); font-size: 12px; }
+  .side-spacer { flex: 1; }
+  .side-note { display: flex; align-items: center; gap: 8px; margin: 10px 4px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: white; color: var(--muted); font-size: 11px; }
+  .side-note svg { width: 15px; height: 15px; color: var(--blue); flex: none; }
+  .profile { display: flex; align-items: center; gap: 9px; padding: 11px 8px 3px; border-top: 1px solid var(--line); }
+  .avatar { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; color: #4b5181; background: #e9eafa; font-size: 10px; font-weight: 650; }
+  .profile-name { font-size: 11px; font-weight: 600; }
+  .profile-role { margin-top: 1px; color: var(--muted); font-size: 10px; }
+  .main { min-width: 0; min-height: 100vh; display: flex; flex-direction: column; }
+  .topbar { min-height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 12px 28px; background: rgba(255,255,255,.92); border-bottom: 1px solid var(--line); }
+  .crumb { color: var(--muted); font-size: 11px; }
+  h1 { margin: 2px 0 0; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -.45px; }
+  .top-actions { display: flex; align-items: center; gap: 12px; }
+  .synced { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .synced-dot { width: 6px; height: 6px; border-radius: 50%; background: #39a872; box-shadow: 0 0 0 3px #e8f5ed; }
+  .button { min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: white; color: #424957; font-size: 12px; font-weight: 550; transition: background .15s, border-color .15s, transform .15s; }
+  .button:hover { background: var(--hover); border-color: #c9ced9; }
+  .button:active { transform: translateY(1px); }
+  .button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .button.primary { border-color: var(--blue); color: white; background: var(--blue); box-shadow: 0 2px 4px rgba(83,102,199,.14); }
+  .button.primary:hover { border-color: #4658b3; background: #4658b3; }
+  .button.quiet { border-color: transparent; background: transparent; }
+  .button.quiet:hover { background: #f0f1f4; }
+  .button.small { min-height: 29px; padding: 0 9px; font-size: 11px; }
+  .content { width: min(1500px, 100%); margin: 0 auto; padding: 21px 28px 42px; }
+  .toolbar { min-height: 42px; display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-bottom: 15px; }
+  .select-wrap { position: relative; }
+  .select-label { position: absolute; width: 1px; height: 1px; clip: rect(0 0 0 0); overflow: hidden; }
+  .filter-select { min-width: 145px; height: 34px; appearance: none; padding: 0 32px 0 11px; border: 1px solid var(--line); border-radius: 8px; background: white; font-size: 11px; color: #424957; cursor: pointer; }
+  .select-wrap:after { content: ""; position: absolute; right: 12px; top: 13px; width: 6px; height: 6px; transform: rotate(45deg); border-right: 1px solid #747b87; border-bottom: 1px solid #747b87; pointer-events: none; }
+  .filter-caption { margin-right: 2px; color: var(--muted); font-size: 11px; }
+  .filter-divider { height: 22px; margin: 0 3px; border-left: 1px solid var(--line); }
+  .scope-note { margin-left: auto; color: var(--faint); font-size: 11px; }
+  .edit-tools { display: none; align-items: center; gap: 8px; margin: 0 0 14px; padding: 10px 12px; border: 1px dashed #c7ccef; border-radius: 10px; background: #f7f8ff; }
+  .app.editing .edit-tools { display: flex; }
+  .edit-copy { flex: 1; color: #5d6574; font-size: 11px; }
+  .edit-copy strong { color: #343d67; font-weight: 620; }
+  .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
+  .widget { position: relative; min-width: 0; padding: 15px 16px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); box-shadow: 0 1px 2px rgba(23,29,44,.025); transition: border-color .16s, box-shadow .16s, transform .16s; }
+  .widget:hover { border-color: #d9dce5; box-shadow: 0 5px 14px rgba(23,29,44,.045); }
+  .widget[data-size="S"] { grid-column: span 3; }
+  .widget[data-size="M"] { grid-column: span 6; }
+  .widget[data-size="L"] { grid-column: span 9; }
+  .widget[data-size="XL"] { grid-column: span 12; }
+  .app.editing .widget { border-style: dashed; border-color: #ccd1e9; }
+  .app.editing .widget:hover { border-color: #8290dc; box-shadow: 0 6px 18px rgba(83,102,199,.11); transform: translateY(-1px); }
+  .widget.dragging { opacity: .45; }
+  .widget.drop-target { outline: 2px solid #8190dc; outline-offset: 2px; }
+  .widget-head { min-height: 37px; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .widget-title-area { min-width: 0; }
+  .widget-meta { display: flex; align-items: center; gap: 7px; min-height: 17px; margin-bottom: 3px; }
+  .category { display: inline-flex; align-items: center; min-height: 19px; padding: 1px 7px; border-radius: 5px; font-size: 9px; font-weight: 650; letter-spacing: .01em; }
+  .category.customer { color: #5363a9; background: #eef0fb; }
+  .category.inventory { color: #337854; background: #eaf5ee; }
+  .category.sales { color: #a9661a; background: #fff3e6; }
+  .widget-type { color: #a1a6b0; font-size: 9px; font-weight: 550; letter-spacing: .02em; text-transform: uppercase; }
+  .widget h2 { overflow: hidden; margin: 0; color: #292d35; font-size: 13px; font-weight: 620; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+  .widget-sub { margin: 3px 0 0; color: var(--muted); font-size: 10px; }
+  .more { width: 26px; height: 26px; display: grid; place-items: center; margin: -3px -5px 0 0; border-radius: 6px; color: #8a909c; background: transparent; }
+  .more:hover { background: var(--hover); color: var(--ink); }
+  .more svg { width: 16px; height: 16px; fill: currentColor; }
+  .widget-edit { display: none; align-items: center; gap: 5px; }
+  .app.editing .widget-edit { display: flex; }
+  .size-select { height: 26px; padding: 0 19px 0 7px; border: 1px solid #d8dcef; border-radius: 6px; background: white; color: #495271; font-size: 10px; font-weight: 650; }
+  .remove { width: 25px; height: 25px; display: grid; place-items: center; border: 0; border-radius: 6px; color: #9b5a5a; background: #fff2f1; font-size: 16px; line-height: 1; }
+  .remove:hover { color: #fff; background: #c84d4b; }
+  .kpi { min-height: 139px; display: flex; flex-direction: column; }
+  .kpi-top { display: flex; justify-content: space-between; align-items: center; }
+  .kpi-value { margin-top: 14px; color: #252a33; font-size: 25px; line-height: 1; letter-spacing: -.9px; font-weight: 670; font-variant-numeric: tabular-nums; }
+  .kpi-value small { font-size: 13px; letter-spacing: -.1px; font-weight: 550; }
+  .kpi-foot { display: flex; align-items: center; gap: 6px; margin-top: 9px; color: var(--muted); font-size: 10px; }
+  .delta { display: inline-flex; align-items: center; gap: 3px; color: var(--green); font-weight: 620; }
+  .delta.down { color: var(--red); }
+  .spark { width: 61px; height: 25px; overflow: visible; }
+  .spark path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .spark.blue { color: #6b7bd0; }
+  .spark.green { color: #48a97c; }
+  .spark.amber { color: #d79a43; }
+  .spark.purple { color: #9b82d3; }
+  .chart { margin-top: 9px; }
+  .chart svg { display: block; width: 100%; height: 176px; overflow: visible; }
+  .axis-label { fill: #969daa; font-family: inherit; font-size: 9px; }
+  .grid-line { stroke: #edf0f4; stroke-width: 1; }
+  .line-sales { fill: none; stroke: #6677d2; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .area-sales { fill: url(#salesFill); }
+  .chart-dot { fill: #6677d2; stroke: white; stroke-width: 2; }
+  .chart-summary { display: flex; align-items: center; gap: 8px; margin-top: -1px; color: var(--muted); font-size: 10px; }
+  .chart-legend { width: 7px; height: 7px; border-radius: 50%; background: #6677d2; }
+  .list-body { display: grid; gap: 2px; margin-top: 13px; }
+  .stock-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 8px 0; border-top: 1px solid #f0f1f4; }
+  .stock-name { color: #4c5360; font-size: 10px; }
+  .stock-number { color: #313741; font-size: 10px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .stock-detail { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; color: #969daa; font-size: 9px; }
+  .mini-bar { height: 4px; flex: 1; overflow: hidden; border-radius: 99px; background: #f0f1f4; }
+  .mini-bar span { display: block; height: 100%; border-radius: inherit; background: #e4ad5e; }
+  .mini-bar.red span { background: #db7773; }
+  .mini-bar.green span { background: #67b68c; }
+  .signal-list { display: grid; margin-top: 11px; }
+  .signal { display: grid; grid-template-columns: 7px minmax(0,1fr) auto; align-items: start; gap: 9px; padding: 9px 0; border-top: 1px solid #f0f1f4; }
+  .signal-dot { width: 7px; height: 7px; margin-top: 4px; border-radius: 50%; background: #d66b63; box-shadow: 0 0 0 3px #fff0ef; }
+  .signal-dot.medium { background: #d39a43; box-shadow: 0 0 0 3px #fff5e5; }
+  .signal-name { color: #343943; font-size: 10px; font-weight: 620; }
+  .signal-text { margin-top: 2px; color: #737a87; font-size: 9px; line-height: 1.4; }
+  .signal-source { margin-top: 3px; color: #a0a5af; font-size: 8px; }
+  .signal-level { padding: 2px 5px; border-radius: 4px; color: #ae4e4b; background: #fff0ef; font-size: 8px; font-weight: 650; }
+  .signal-level.medium { color: #996219; background: #fff4df; }
+  .panel-link { display: inline-flex; align-items: center; gap: 5px; margin-top: 9px; padding: 0; border: 0; color: var(--blue-ink); background: none; font-size: 10px; font-weight: 600; }
+  .panel-link:hover { color: #3549a5; text-decoration: underline; }
+  .panel-link svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+  .map-tools { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
+  .map-mode { padding: 4px 8px; border: 1px solid transparent; border-radius: 5px; color: #737a87; background: transparent; font-size: 9px; }
+  .map-mode.active { border-color: #e1e4f1; color: #4859aa; background: #f5f6ff; font-weight: 620; }
+  .map-count { margin-left: auto; color: #969daa; font-size: 9px; }
+  .map { position: relative; height: 158px; overflow: hidden; margin-top: 7px; border: 1px solid #e9e9e7; border-radius: 8px; background: #f2f1eb; }
+  .map svg { width: 100%; height: 100%; display: block; }
+  .map-land { fill: #f5f4ee; }
+  .map-road { fill: none; stroke: #d8d5c9; stroke-width: 2; }
+  .map-road.major { stroke: #e69a80; stroke-width: 3; }
+  .map-water { fill: none; stroke: #a9d4dc; stroke-width: 7; opacity: .78; }
+  .map-boundary { fill: rgba(110,134,207,.09); stroke: #9aa9dd; stroke-width: 1.2; stroke-dasharray: 4 4; }
+  .map-label { fill: #85899a; font-family: inherit; font-size: 9px; font-style: italic; }
+  .map-marker { stroke: white; stroke-width: 2; }
+  .map-marker.active { fill: #1699a6; }
+  .map-marker.risk { fill: #d96f65; }
+  .map-marker.prospect { fill: #e9a942; }
+  .map-route { fill: none; stroke: #167f9c; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .map-chip { position: absolute; top: 8px; left: 8px; display: flex; align-items: center; gap: 5px; padding: 5px 7px; border: 1px solid rgba(224,226,227,.9); border-radius: 6px; background: rgba(255,255,255,.94); color: #56606d; font-size: 8px; box-shadow: 0 2px 5px rgba(50,55,66,.06); }
+  .map-chip i { width: 6px; height: 6px; border-radius: 50%; background: #1699a6; }
+  .map-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 7px; color: var(--muted); font-size: 9px; }
+  .map-legend { display: flex; align-items: center; gap: 10px; }
+  .legend-item { display: inline-flex; align-items: center; gap: 4px; }
+  .legend-dot { width: 6px; height: 6px; border-radius: 50%; background: #1699a6; }
+  .legend-dot.risk { background: #d96f65; }
+  .legend-dot.prospect { background: #e9a942; }
+  .territory-view .map-boundary { fill: rgba(83,102,199,.18); stroke: #6476c8; stroke-width: 2; }
+  .territory-view .map-marker { opacity: .42; }
+  .route-summary { display: flex; align-items: center; gap: 9px; margin: 12px 0 10px; padding: 9px 10px; border-radius: 8px; background: #f6f8fb; }
+  .route-icon { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; color: #297e96; background: #e7f3f6; }
+  .route-icon svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .route-main { flex: 1; }
+  .route-distance { color: #343943; font-size: 11px; font-weight: 650; }
+  .route-meta { margin-top: 2px; color: var(--muted); font-size: 9px; }
+  .route-stops { display: grid; gap: 0; margin: 0 0 7px 4px; }
+  .stop { position: relative; display: grid; grid-template-columns: 17px minmax(0,1fr) auto; align-items: center; gap: 8px; min-height: 29px; }
+  .stop:not(:last-child):before { content: ""; position: absolute; left: 7px; top: 18px; bottom: -10px; border-left: 1px dashed #c7cedd; }
+  .stop-mark { z-index: 1; width: 15px; height: 15px; display: grid; place-items: center; border: 1px solid #bac3da; border-radius: 50%; color: #5d6a90; background: white; font-size: 7px; font-weight: 650; }
+  .stop:first-child .stop-mark, .stop:last-child .stop-mark { border-color: #6880cc; color: white; background: #6880cc; }
+  .stop-name { overflow: hidden; color: #525a67; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+  .stop-time { color: #9a9faa; font-size: 8px; }
+  .route-actions { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+  .route-actions .button { flex: 1; }
+  .route-caption { color: #979daa; font-size: 9px; }
+  .bar-chart { display: grid; gap: 12px; margin-top: 17px; }
+  .bar-row { display: grid; grid-template-columns: 75px minmax(0,1fr) 37px; align-items: center; gap: 8px; }
+  .bar-label { color: #737a87; font-size: 9px; }
+  .bar-track { height: 7px; overflow: hidden; border-radius: 99px; background: #f0f1f5; }
+  .bar-fill { height: 100%; border-radius: inherit; background: #8b98dd; }
+  .bar-val { color: #535b68; font-size: 9px; text-align: right; font-variant-numeric: tabular-nums; }
+  .bottom-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 17px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; color: var(--muted); background: rgba(255,255,255,.65); font-size: 10px; }
+  .bottom-note strong { color: #505765; font-weight: 600; }
+  .demo-pill { display: inline-flex; align-items: center; gap: 5px; color: #747b87; }
+  .demo-pill svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+  .backdrop { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px; background: rgba(24,29,43,.34); backdrop-filter: blur(2px); }
+  .backdrop[hidden] { display: none; }
+  .dialog { width: min(760px, 100%); max-height: min(84vh, 760px); display: flex; flex-direction: column; overflow: hidden; border: 1px solid rgba(255,255,255,.72); border-radius: 15px; background: white; box-shadow: 0 25px 80px rgba(20,28,52,.2); animation: rise .18s ease-out; }
+  @keyframes rise { from { opacity: .5; transform: translateY(7px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  .dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 19px 21px 15px; border-bottom: 1px solid var(--line); }
+  .dialog-head h2 { margin: 0; color: #282d36; font-size: 16px; font-weight: 650; letter-spacing: -.3px; }
+  .dialog-head p { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
+  .close { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 7px; color: #737a87; background: transparent; font-size: 19px; }
+  .close:hover { background: #f1f2f5; }
+  .library-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 12px 21px; border-bottom: 1px solid #f0f1f4; }
+  .category-filter { min-height: 27px; padding: 0 9px; border: 1px solid transparent; border-radius: 6px; color: #777e8a; background: transparent; font-size: 10px; }
+  .category-filter:hover { background: var(--hover); }
+  .category-filter.active { border-color: #dfe2f2; color: #4759ad; background: #f3f4ff; font-weight: 620; }
+  .library-size-note { margin-left: auto; color: #a0a5af; font-size: 9px; }
+  .library-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 9px; overflow: auto; padding: 15px 21px 20px; }
+  .library-card { display: grid; grid-template-columns: 39px minmax(0,1fr); gap: 10px; padding: 11px; border: 1px solid var(--line); border-radius: 10px; transition: border-color .15s, background .15s; }
+  .library-card:hover { border-color: #c8cdec; background: #fcfcff; }
+  .library-icon { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #6372c8; background: #f0f2ff; }
+  .library-icon.inventory { color: #34825b; background: #edf7f0; }
+  .library-icon.sales { color: #b1762d; background: #fff5e8; }
+  .library-icon svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+  .library-content { min-width: 0; }
+  .library-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .library-title { overflow: hidden; color: #353a44; font-size: 11px; font-weight: 630; text-overflow: ellipsis; white-space: nowrap; }
+  .size-badge { flex: none; padding: 2px 5px; border-radius: 4px; color: #747b87; background: #f2f3f6; font-size: 8px; font-weight: 650; letter-spacing: .03em; }
+  .library-desc { min-height: 28px; margin: 4px 0 8px; color: #777e8a; font-size: 9px; line-height: 1.45; }
+  .library-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .size-options { color: #9a9faa; font-size: 8px; }
+  .library-add { min-height: 25px; padding: 0 8px; border: 1px solid #dfe2ef; border-radius: 6px; color: #4f60b5; background: white; font-size: 9px; font-weight: 600; }
+  .library-add:hover { border-color: #bbc3eb; background: #f7f8ff; }
+  .library-add:disabled { border-color: transparent; color: #8b9c92; background: #eef6f0; cursor: default; }
+  .route-dialog { width: min(560px, 100%); }
+  .route-form { display: grid; gap: 12px; padding: 18px 21px; }
+  .form-row { display: grid; gap: 5px; }
+  .form-row label { color: #626a77; font-size: 10px; font-weight: 600; }
+  .form-row input, .form-row select { height: 36px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: white; font-size: 11px; }
+  .route-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .route-result { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 21px 18px; padding: 11px 12px; border-radius: 8px; background: #f5f7fb; color: #5f6877; font-size: 10px; }
+  .route-result strong { display: block; color: #303843; font-size: 12px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; z-index: 30; padding: 9px 13px; border: 1px solid rgba(255,255,255,.1); border-radius: 8px; color: white; background: #303746; box-shadow: var(--shadow); font-size: 11px; opacity: 0; transform: translate(-50%, 8px); pointer-events: none; transition: opacity .18s, transform .18s; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+  @media (max-width: 1180px) {
+    .app { grid-template-columns: 206px minmax(0,1fr); }
+    .content { padding-right: 20px; padding-left: 20px; }
+    .topbar { padding-right: 20px; padding-left: 20px; }
+    .widget[data-size="S"] { grid-column: span 3; }
+    .widget[data-size="M"], .widget[data-size="L"], .widget[data-size="XL"] { grid-column: span 6; }
+  }
+  @media (max-width: 760px) {
+    .app { grid-template-columns: 62px minmax(0,1fr); }
+    .sidebar { align-items: center; padding: 14px 6px 10px; }
+    .brand { padding: 2px 0 20px; }
+    .brand-text, .side-label, .nav-text, .nav-child, .side-note, .profile-text { display: none; }
+    .nav { width: 100%; justify-items: center; }
+    .nav-link { width: 40px; justify-content: center; padding: 0; }
+    .profile { padding: 11px 0 0; }
+    .topbar { min-height: 66px; padding: 10px 14px; }
+    .content { padding: 15px 14px 30px; }
+    .synced { display: none; }
+    .toolbar { margin-bottom: 12px; }
+    .scope-note { width: 100%; margin-left: 0; }
+    .widget[data-size="S"], .widget[data-size="M"], .widget[data-size="L"], .widget[data-size="XL"] { grid-column: span 6; }
+    .widget[data-size="L"], .widget[data-size="XL"] { grid-column: span 12; }
+  }
+  @media (max-width: 520px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { min-height: 0; height: 54px; flex-direction: row; justify-content: space-between; padding: 0 10px; border-right: 0; border-bottom: 1px solid var(--line); }
+    .brand { padding: 0; }
+    .brand-text { display: block; }
+    .brand-sub { display: none; }
+    .side-label, .nav-child, .side-spacer, .side-note, .profile { display: none; }
+    .nav { width: auto; display: flex; }
+    .nav-link { width: 38px; min-height: 38px; }
+    .nav-link.active { background: transparent; color: var(--blue); }
+    .nav-link:not(.active) { display: none; }
+    .nav-text { display: none; }
+    .topbar { min-height: 64px; }
+    .top-actions { gap: 3px; }
+    .content { padding: 13px 11px 24px; }
+    .toolbar { gap: 6px; }
+    .filter-select { min-width: 125px; }
+    .filter-divider { display: none; }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .widget[data-size="S"], .widget[data-size="M"] { grid-column: span 1; padding: 12px; }
+    .widget[data-size="L"], .widget[data-size="XL"] { grid-column: span 2; }
+    .widget h2 { font-size: 12px; }
+    .kpi-value { font-size: 22px; }
+    .spark { width: 43px; }
+    .library-grid { grid-template-columns: 1fr; padding-right: 14px; padding-left: 14px; }
+    .dialog-head, .library-toolbar { padding-right: 14px; padding-left: 14px; }
+    .route-form-grid { grid-template-columns: 1fr; }
+    .edit-copy { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="sidebar" aria-label="Main navigation">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">AMH</div>
+      <div class="brand-text"><div class="brand-name">AMH workspace</div><span class="brand-sub">Pharmacy operations</span></div>
+    </div>
+    <div class="side-label">Applications</div>
+    <nav class="nav">
+      <a class="nav-link active" href="#monitor" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19V3"/></svg>
+        <span class="nav-text">Dashboard</span>
+      </a>
+      <div class="nav-child">Monitor</div>
+      <a class="nav-link" href="#work" aria-label="Work">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 2.5 2.5L16 9"/></svg>
+        <span class="nav-text">Work</span>
+      </a>
+      <a class="nav-link" href="#erp" aria-label="ERP">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4v10l-8 4-8-4V7l8-4Z"/><path d="m4 7 8 4 8-4M12 11v10"/></svg>
+        <span class="nav-text">ERP</span>
+      </a>
+    </nav>
+    <div class="side-label">Favorites</div>
+    <nav class="nav" aria-label="Favorites">
+      <a class="nav-link" href="#monitor">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg>
+        <span class="nav-text">Monitor</span>
+      </a>
+    </nav>
+    <div class="side-spacer"></div>
+    <div class="side-note">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+      <span>Customize your workspace with panels that matter to you.</span>
+    </div>
+    <div class="profile">
+      <div class="avatar" aria-hidden="true">RS</div>
+      <div class="profile-text"><div class="profile-name">Rina Setiawan</div><div class="profile-role">Head office</div></div>
+    </div>
+  </aside>
+
+  <main class="main" id="monitor">
+    <header class="topbar">
+      <div>
+        <div class="crumb">Dashboard</div>
+        <h1>Monitor</h1>
+      </div>
+      <div class="top-actions">
+        <div class="synced"><span class="synced-dot"></span>Updated today, 8:42 AM</div>
+        <button class="button" id="editToggle" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.2-.8L19 8.4a2.1 2.1 0 0 0-3-3L5.2 16.2 4 20Z"/></svg>
+          <span>Customize</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="content">
+      <section class="toolbar" aria-label="Monitor filters">
+        <span class="filter-caption">Showing</span>
+        <label class="select-wrap"><span class="select-label">Reporting period</span>
+          <select class="filter-select" id="period"><option>Last 12 months</option><option>Last 6 months</option><option>Last 3 months</option><option>This month</option></select>
+        </label>
+        <span class="filter-divider" aria-hidden="true"></span>
+        <span class="filter-caption">Branch</span>
+        <label class="select-wrap"><span class="select-label">Branch</span>
+          <select class="filter-select" id="branch"><option>All branches (14)</option><option>Palembang</option><option>Medan</option><option>Surabaya</option><option>Bandung</option></select>
+        </label>
+        <span class="scope-note">Filters apply to panels where relevant</span>
+      </section>
+
+      <section class="edit-tools" id="editTools" aria-label="Edit monitor layout">
+        <div class="edit-copy"><strong>Arrange your monitor.</strong> Drag panels to reorder; choose a supported size for each one.</div>
+        <button class="button small" id="restore" type="button">Restore default</button>
+        <button class="button primary small" id="addPanel" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add panel
+        </button>
+      </section>
+
+      <section class="grid" id="panelGrid" aria-label="Monitor panels">
+        <article class="widget" data-panel="sales-kpi" data-category="Sales" data-size="S" data-sizes="S">
+          <div class="widget-head">
+            <div class="widget-title-area">
+              <div class="widget-meta"><span class="category sales">Sales</span><span class="widget-type">KPI</span></div>
+              <h2>Net sales</h2>
+            </div>
+            <div class="widget-edit"><select class="size-select" data-size-control aria-label="Panel size"><option>S</option></select><button class="remove" data-remove aria-label="Remove Net sales panel">×</button></div>
+            <button class="more" aria-label="Net sales panel options" type="button"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
+          </div>
+          <div class="kpi">
+            <div class="kpi-top"><div class="kpi-value">Rp 4.19<small>B</small></div><svg class="spark blue" viewBox="0 0 64 26" aria-hidden="true"><path d="M2 21 11 18 18 19 26 11 34 14 43 7 50 10 62 3"/></svg></div>
+            <div class="kpi-foot"><span class="delta">↑ 6.2%</span><span>vs previous period</span></div>
+          </div>
+        </article>
+
+        <article class="widget" data-panel="stock-kpi" data-category="Inventory" data-size="S" data-sizes="S">
+          <div class="widget-head">
+            <div class="widget-title-area">
+              <div class="widget-meta"><span class="category inventory">Inventory</span><span class="widget-type">KPI</span></div>
+              <h2>Stock at risk</h2>
+            </div>
+            <div class="widget-edit"><select class="size-select" data-size-control aria-label="Panel size"><option>S</option></select><button class="remove" data-remove aria-label="Remove Stock at risk panel">×</button></div>
+            <button class="more" aria-label="Stock at risk panel options" type="button"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
+          </div>
+          <div class="kpi">
+            <div class="kpi-top"><div class="kpi-value">318 <small>SKUs</small></div><svg class="spark amber" viewBox="0 0 64 26" aria-hidden="true"><path d="M2 6 10 9 18 7 27 14 35 12 42 18 51 15 62 22"/></svg></div>
+            <div class="kpi-foot"><span class="delta down">42 expiring</span><span>within 30 days</span></div>
+          </div>
+        </article>
+
+        <article class="widget" data-panel="customer-kpi" data-category="Customer" data-size="S" data-sizes="S">
+          <div class="widget-head">
+            <div class="widget-title-area">
+              <div class="widget-meta"><span class="category customer">Customer</span><span class="widget-type">KPI</span></div>
+              <h2>New risk signals</h2>
+            </div>
+            <div class="widget-edit"><select class="size-select" data-size-control aria-label="Panel size"><option>S</option></select><button class="remove" data-remove aria-label="Remove New risk signals panel">×</button></div>
+            <button class="more" aria-label="New risk signals panel options" type="button"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
+          </div>
+          <div class="kpi">
+            <div class="kpi-top"><div class="kpi-value">7 <small>today</small></div><svg class="spark purple" viewBox="0 0 64 26" aria-hidden="true"><path d="M2 20 9 17 18 18 27 10 35 13 43 5 52 9 62 3"/></svg></div>
+            <div class="kpi-foot"><span class="delta down">2 high priority</span><span>from morning scan</span></div>
+          </div>
+        </article>
+
+        <article class="widget" data-panel="outlets-kpi" data-category="Customer" data-size="S" data-sizes="S">
+          <div class="widget-head">
+            <div class="widget-title-area">
+              <div class="widget-meta"><span class="category customer">Customer</span><span class="widget-type">KPI</span></div>
+              <h2>Active outlets</h2>
+            </div>
+            <div class="widget-edit"><select class="size-select" data-size-control aria-label="Panel size"><option>S</option></select><button class="remove" data-remove aria-label="Remove Active outlets panel">×</button></div>
+            <button class="more" aria-label="Active outlets panel options" type="button"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
+          </div>
+          <div class="kpi">
+            <div class="kpi-top"><div class="kpi-value">42 <small>of 58</small></div><svg class="spark green" viewBox="0 0 64 26" aria-hidden="true"><path d="M2 21 10 20 18 16 26 18 35 10 43 11 52 6 62 3"/></svg></div>
+            <div class="kpi-foot"><span class="delta">+2 outlets</span><span>this quarter</span></div>
+          </div>
+        </article>
+
+        <article class="widget" data-panel="sales-trend" data-category="Sales" data-size="L" data-sizes="M,L,XL">
+          <div class="widget-head">
+            <div class="widget-title-area">
+              <div class="widget-meta"><span class="category sales">Sales</span><span class="widget-type">Trend</span></div>
+              <h2>Net sales trend</h2>
+              <p class="widget-sub">Monthly · all products</p>
+            </div>
+            <div class="widget-edit"><select class="size-select" data-size-control aria-label="Panel size"></select><button class="remove" data-remove aria-label="Remove Net sales trend panel">×</button></div>
+            <button class="more" aria-label="Net sales trend panel options" type="button"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
+          </div>
+          <div class="chart">
+            <svg viewBox="0 0 700 185" role="img" aria-label="Net sales trend rises from October through March">
+              <defs><linearGradient id="salesFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#7584d7" stop-opacity=".19"/><stop offset="1" stop-color="#7584d7" stop-opacity=".01"/></linearGradient></defs>
+              <line class="grid-line" x1="44" y1="20" x2="690" y2="20"/><line class="grid-line" x1="44" y1="58" x2="690" y2="58"/><line class="grid-line" x1="44" y1="96" x2="690" y2="96"/><line class="grid-line" x1="44" y1="134" x2="690" y2="134"/>
+              <text class="axis-label" x="4" y="23">Rp 500M</text><text class="axis-label" x="4" y="61">Rp 400M</text><text class="axis-label" x="4" y="99">Rp 300M</text><text class="axis-label" x="4" y="137">Rp 200M</text>
+              <path class="area-sales" d="M44 124 L102 115 L161 119 L220 98 L279 105 L337 79 L396 85 L455 64 L514 68 L573 48 L632 55 L690 30 L690 145 L44 145 Z"/>
+              <path class="line-sales" d="M44 124 L102 115 L161 119 L220 98 L279 105 L337 79 L396 85 L455 64 L514 68 L573 48 L632 55 L690 30"/>
+              <circle class="chart-dot" cx="44" cy="124" r="4"/><circle class="chart-dot" cx="161" cy="119" r="4"/><circle class="chart-dot" cx="279" cy="105" r="4"/><circle class="chart-dot" cx="396" cy="85" r="4"/><circle class="chart-dot" cx="514" cy="68" r="4"/><circle class="chart-dot" cx="632" cy="55" r="4"/><circle class="chart-dot" cx="690" cy="30" r="4"/>
+              <text class="axis-label" x="44" y="166">Oct</text><text class="axis-label" x="161" y="166">Dec</text><text class="axis-label" x="279" y="166">Feb</text><text class="axis-label" x="396" y="166">Apr</text><text class="axis-label" x="514" y="166">Jun</text><text class="axis-label" x="632" y="166">Aug</text><text class="axis-label" x="690" y="166" text-anchor="end">Sep</text>
+            </svg>
+            <div class="chart-summary"><span class="chart-legend"></span>Net sales <span>·</span> <span class="delta">↑ 6.2%</span><span>compared with previous period</span></div>
+          </div>
+        </article>
+
+        <article class="widget" data-panel="inventory-watch" data-category="Inventory" data-size="S" data-sizes="S,M">
+          <div class="widget-head">
+            <div class="widget-title-area">
+              <div class="widget-meta"><span class="category inventory">Inventory</span><span class="widget-type">Watchlist</span></div>
+              <h2>Needs attention</h2>
+              <p class="widget-sub">Across all branches</p>
+            </div>
+            <div class="widget-edit"><select class="size-select" data-size-control aria-label="Panel size"></select><button class="remove" data-remove aria-label="Remove Needs attention panel">×</button></div>
+            <button class="more" aria-label="Needs attention panel options" type="button"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
+          </div>
+          <div class="list-body">
+            <div class="stock-row"><span class="stock-name">Expiring in 30 days</span><span class="stock-number">42 SKUs</span><div class="stock-detail"><span class="mini-bar red"><span style="width:72%"></span></span><span>12 branches</span></div></div>
+            <div class="stock-row"><span class="stock-name">Below minimum stock</span><span class="stock-number">18 SKUs</span><div class="stock-detail"><span class="mini-bar"><span style="width:43%"></span></span><span>8 branches</span></div></div>
+            <div class="stock-row"><span class="stock-name">No movement · 30 days</span><span class="stock-number">9 SKUs</span><div class="stock-detail"><span class="mini-bar green"><span style="width:24%"></span></span><span>5 branches</span></div></div>
+          </div>
+          <button class="panel-link" type="button" data-toast="Opening inventory details">Review inventory <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+        </article>
+
+        <article class="widget" data-panel="customer-risk" data-category="Customer" data-size="M" data-sizes="M,L,XL">
+          <div class="widget-head">
+            <div class="widget-title-area">
+              <div class="widget-meta"><span class="category customer">Customer</span><span class="widget-type">Daily research</span></div>
+              <h2>Customer risk signals</h2>
+              <p class="widget-sub">New findings from this morning’s public-source scan</p>
+            </div>
+            <div class="widget-edit"><select class="size-select" data-size-control aria-label="Panel size"></select><button class="remove" data-remove aria-label="Remove Customer risk signals panel">×</button></div>
+            <button class="more" aria-label="Customer risk signals panel options" type="button"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
+          </div>
+          <div class="signal-list">
+            <div class="signal"><span class="signal-dot"></span><div><div class="signal-name">PT Sumber Sehat · licensing update</div><div class="signal-text">A public notice may affect the account’s operating status.</div><div class="signal-source">Local regulator notice · 38 min ago · Demo finding</div></div><span class="signal-level">High</span></div>
+            <div class="signal"><span class="signal-dot medium"></span><div><div class="signal-name">Apotek Harapan · ownership change</div><div class="signal-text">A local business listing reports a recent change in ownership.</div><div class="signal-source">Business directory · 2 h ago · Demo finding</div></div><span class="signal-level medium">Review</span></div>
+          </div>
+          <button class="panel-link" type="button" data-toast="Opening customer signal details">Review signals <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+        </article>
+
+        <article class="widget" data-panel="outlet-map" data-category="Customer" data-size="L" data-sizes="L,XL">
+          <div class="widget-head">
+            <div class="widget-title-area">
+              <div class="widget-meta"><span class="category customer">Customer</span><span class="widget-type">Map</span></div>
+              <h2>Outlet coverage</h2>
+              <p class="widget-sub">Locations and territory context</p>
+            </div>
+            <div class="widget-edit"><select class="size-select" data-size-control aria-label="Panel size"></select><button class="remove" data-remove aria-label="Remove Outlet coverage panel">×</button></div>
+            <button class="more" aria-label="Outlet coverage panel options" type="button"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
+          </div>
+          <div class="map-tools" role="group" aria-label="Map layer">
+            <button class="map-mode active" type="button" data-map-mode="markers" aria-pressed="true">Markers</button>
+            <button class="map-mode" type="button" data-map-mode="territory" aria-pressed="false">Territories</button>
+            <span class="map-count">Palembang · 14 outlets</span>
+          </div>
+          <div class="map" id="outletMap">
+            <div class="map-chip"><i></i>Outlet network</div>
+            <svg viewBox="0 0 520 190" role="img" aria-label="Illustrative map of outlets around Palembang">
+              <path class="map-land" d="M0 0H520V190H0Z"/>
+              <path class="map-water" d="M391 -10C360 22 396 48 365 74S365 121 330 146 324 185 296 204"/>
+              <path class="map-road major" d="M-10 137C70 126 97 101 165 110S251 150 317 118 427 81 530 98"/>
+              <path class="map-road" d="M39 -5C59 34 84 58 104 91S133 147 142 199M207 -5C194 33 218 60 208 88S195 151 216 195M292 -5C275 32 300 54 286 85S269 146 291 194M477 -5C458 28 474 59 454 94S435 147 448 197"/>
+              <path class="map-road" d="M-5 42C70 63 127 45 192 62S319 47 395 62 465 46 529 31M-4 174C61 154 128 171 189 155S307 167 366 151 457 166 527 145"/>
+              <path class="map-boundary" d="M51 23 173 16 213 64 185 127 94 145 30 99Z"/>
+              <path class="map-boundary" d="M213 64 319 43 376 90 353 150 253 164 185 127Z"/>
+              <path class="map-route" d="M93 92C139 81 161 82 199 103S254 126 295 103 333 91 356 105"/>
+              <circle class="map-marker active" cx="93" cy="92" r="6"/><circle class="map-marker active" cx="148" cy="70" r="5"/><circle class="map-marker risk" cx="199" cy="103" r="6"/><circle class="map-marker active" cx="240" cy="124" r="5"/><circle class="map-marker prospect" cx="295" cy="103" r="6"/><circle class="map-marker active" cx="356" cy="105" r="5"/><circle class="map-marker active" cx="416" cy="80" r="5"/>
+              <text class="map-label" x="73" y="58">Ilir Barat</text><text class="map-label" x="234" y="79">Kemuning</text><text class="map-label" x="355" y="137">Sukarami</text>
+            </svg>
+          </div>
+          <div class="map-footer"><span class="map-legend"><span class="legend-item"><i class="legend-dot"></i>Active</span><span class="legend-item"><i class="legend-dot risk"></i>Risk signal</span><span class="legend-item"><i class="legend-dot prospect"></i>Prospect</span></span><button class="panel-link" style="margin:0" type="button" data-toast="Expanding outlet map">Expand map <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-8 8M10 20H4v-6M4 20l8-8"/></svg></button></div>
+        </article>
+
+        <article class="widget" data-panel="visit-route" data-category="Customer" data-size="M" data-sizes="M,L,XL">
+          <div class="widget-head">
+            <div class="widget-title-area">
+              <div class="widget-meta"><span class="category customer">Customer</span><span class="widget-type">Route</span></div>
+              <h2>Suggested follow-up route</h2>
+              <p class="widget-sub">4 customers with open signals · Palembang</p>
+            </div>
+            <div class="widget-edit"><select class="size-select" data-size-control aria-label="Panel size"></select><button class="remove" data-remove aria-label="Remove Suggested follow-up route panel">×</button></div>
+            <button class="more" aria-label="Suggested follow-up route panel options" type="button"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
+          </div>
+          <div class="route-summary">
+            <span class="route-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V5l7 4 7-4v14l-7-4-7 4Z"/><path d="M12 9v6"/></svg></span>
+            <div class="route-main"><div class="route-distance">3 stops · 18.4 km</div><div class="route-meta">About 52 min by car · avoids tolls</div></div>
+            <span class="category customer">Today</span>
+          </div>
+          <div class="route-stops">
+            <div class="stop"><span class="stop-mark">A</span><span class="stop-name">AMH Palembang branch</span><span class="stop-time">Start</span></div>
+            <div class="stop"><span class="stop-mark">1</span><span class="stop-name">PT Sumber Sehat</span><span class="stop-time">High signal</span></div>
+            <div class="stop"><span class="stop-mark">2</span><span class="stop-name">Apotek Harapan</span><span class="stop-time">Review</span></div>
+            <div class="stop"><span class="stop-mark">B</span><span class="stop-name">AMH Palembang branch</span><span class="stop-time">Return</span></div>
+          </div>
+          <div class="route-actions"><button class="button primary small" type="button" id="planRoute">Adjust route</button><span class="route-caption">Suggested from selected customer signals</span></div>
+        </article>
+
+        <article class="widget" data-panel="stock-category" data-category="Inventory" data-size="M" data-sizes="M,L">
+          <div class="widget-head">
+            <div class="widget-title-area">
+              <div class="widget-meta"><span class="category inventory">Inventory</span><span class="widget-type">Breakdown</span></div>
+              <h2>Stock value by category</h2>
+              <p class="widget-sub">Latest month-end · Rp millions</p>
+            </div>
+            <div class="widget-edit"><select class="size-select" data-size-control aria-label="Panel size"></select><button class="remove" data-remove aria-label="Remove Stock value by category panel">×</button></div>
+            <button class="more" aria-label="Stock value by category panel options" type="button"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
+          </div>
+          <div class="bar-chart">
+            <div class="bar-row"><span class="bar-label">Prescription</span><div class="bar-track"><div class="bar-fill" style="width:91%"></div></div><span class="bar-val">1,240</span></div>
+            <div class="bar-row"><span class="bar-label">OTC</span><div class="bar-track"><div class="bar-fill" style="width:72%;background:#a4aedf"></div></div><span class="bar-val">980</span></div>
+            <div class="bar-row"><span class="bar-label">Personal care</span><div class="bar-track"><div class="bar-fill" style="width:49%;background:#c0c7e8"></div></div><span class="bar-val">664</span></div>
+            <div class="bar-row"><span class="bar-label">Supplements</span><div class="bar-track"><div class="bar-fill" style="width:35%;background:#d3d7eb"></div></div><span class="bar-val">478</span></div>
+          </div>
+        </article>
+      </section>
+
+      <div class="bottom-note"><span><strong>Your Monitor</strong> is personal to you. Changes here won’t affect your teammates.</span><span class="demo-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Prototype uses sample data</span></div>
+    </div>
+  </main>
+</div>
+
+<div class="backdrop" id="libraryBackdrop" hidden>
+  <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="libraryTitle">
+    <header class="dialog-head">
+      <div><h2 id="libraryTitle">Add a panel</h2><p>Choose a ready-made panel for your Monitor.</p></div>
+      <button class="close" type="button" data-close-library aria-label="Close panel library">×</button>
+    </header>
+    <div class="library-toolbar" role="group" aria-label="Filter panels by category">
+      <button class="category-filter active" type="button" data-filter="All" aria-pressed="true">All panels</button>
+      <button class="category-filter" type="button" data-filter="Customer" aria-pressed="false">Customer</button>
+      <button class="category-filter" type="button" data-filter="Inventory" aria-pressed="false">Inventory</button>
+      <button class="category-filter" type="button" data-filter="Sales" aria-pressed="false">Sales</button>
+      <span class="library-size-note">Size options shown for each panel</span>
+    </div>
+    <div class="library-grid" id="libraryGrid"></div>
+  </section>
+</div>
+
+<div class="backdrop" id="routeBackdrop" hidden>
+  <section class="dialog route-dialog" role="dialog" aria-modal="true" aria-labelledby="routeTitle">
+    <header class="dialog-head">
+      <div><h2 id="routeTitle">Adjust follow-up route</h2><p>Build a visit route from customers you want to follow up.</p></div>
+      <button class="close" type="button" data-close-route aria-label="Close route planner">×</button>
+    </header>
+    <div class="route-form">
+      <div class="form-row"><label for="routeStart">Starting point</label><input id="routeStart" value="AMH Palembang branch" /></div>
+      <div class="form-row"><label for="routeStops">Customer stops</label><input id="routeStops" value="PT Sumber Sehat; Apotek Harapan" /></div>
+      <div class="route-form-grid">
+        <div class="form-row"><label for="routeMode">Travel mode</label><select id="routeMode"><option>Car</option><option>Motorcycle</option></select></div>
+        <div class="form-row"><label for="routeAvoid">Route preference</label><select id="routeAvoid"><option>Avoid tolls</option><option>Fastest route</option><option>Shortest distance</option></select></div>
+      </div>
+    </div>
+    <div class="route-result"><div><strong>18.4 km · about 52 min</strong>3 stops, returning to branch</div><button class="button primary small" type="button" id="saveRoute">Save route</button></div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  var app = document.getElementById('app');
+  var grid = document.getElementById('panelGrid');
+  var editToggle = document.getElementById('editToggle');
+  var libraryBackdrop = document.getElementById('libraryBackdrop');
+  var routeBackdrop = document.getElementById('routeBackdrop');
+  var libraryGrid = document.getElementById('libraryGrid');
+  var toastNode = document.getElementById('toast');
+  var editing = false;
+  var filter = 'All';
+  var dragged = null;
+  var toastTimer;
+
+  var categoryClass = { Customer: 'customer', Inventory: 'inventory', Sales: 'sales' };
+  var icons = {
+    KPI: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/></svg>',
+    Chart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 16V9M12 16V5M18 16v-4"/></svg>',
+    Map: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4-5 2v14l5-2 6 2 5-2V4l-5 2-6-2ZM9 4v14M15 6v14"/></svg>',
+    List: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+    Route: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18h3a3 3 0 0 0 3-3V9a3 3 0 0 1 3-3"/></svg>'
+  };
+  var catalog = [
+    { id: 'customer-scan-health', category: 'Customer', title: 'Morning scan health', type: 'KPI', size: 'S', sizes: ['S','M'], desc: 'Show scan time, monitored accounts, and source coverage.', body: '<div class="kpi"><div class="kpi-top"><div class="kpi-value">8:42 <small>AM</small></div><span class="delta">Scan complete</span></div><div class="kpi-foot"><span>286 accounts checked</span></div></div>' },
+    { id: 'customer-risk-by-branch', category: 'Customer', title: 'Customer risk by branch', type: 'Chart', size: 'M', sizes: ['M','L'], desc: 'Compare new and unresolved customer signals across branches.', body: '<div class="bar-chart"><div class="bar-row"><span class="bar-label">Palembang</span><div class="bar-track"><div class="bar-fill" style="width:82%"></div></div><span class="bar-val">12</span></div><div class="bar-row"><span class="bar-label">Medan</span><div class="bar-track"><div class="bar-fill" style="width:58%"></div></div><span class="bar-val">8</span></div><div class="bar-row"><span class="bar-label">Surabaya</span><div class="bar-track"><div class="bar-fill" style="width:36%"></div></div><span class="bar-val">5</span></div></div>' },
+    { id: 'customer-route-queue', category: 'Customer', title: 'Follow-up route queue', type: 'Route', size: 'M', sizes: ['M','L','XL'], desc: 'Group flagged customers into a field visit route.', body: '<div class="route-summary"><span class="route-icon">' + icons.Route + '</span><div class="route-main"><div class="route-distance">4 suggested stops</div><div class="route-meta">Prioritized from open customer signals</div></div></div><button class="panel-link" type="button" data-toast="Opening route queue">Review route queue →</button>' },
+    { id: 'inventory-expiry', category: 'Inventory', title: 'Expiry watch', type: 'List', size: 'S', sizes: ['S','M'], desc: 'Highlight products nearing expiry by branch.', body: '<div class="list-body"><div class="stock-row"><span class="stock-name">Within 30 days</span><span class="stock-number">42</span></div><div class="stock-row"><span class="stock-name">Within 60 days</span><span class="stock-number">86</span></div><div class="stock-row"><span class="stock-name">Within 90 days</span><span class="stock-number">144</span></div></div>' },
+    { id: 'inventory-stockouts', category: 'Inventory', title: 'Stockout risk by branch', type: 'Chart', size: 'M', sizes: ['M','L'], desc: 'Rank branches by stockout days and affected products.', body: '<div class="bar-chart"><div class="bar-row"><span class="bar-label">Palembang</span><div class="bar-track"><div class="bar-fill" style="width:75%;background:#72b48d"></div></div><span class="bar-val">18 d</span></div><div class="bar-row"><span class="bar-label">Medan</span><div class="bar-track"><div class="bar-fill" style="width:49%;background:#93c8a5"></div></div><span class="bar-val">12 d</span></div><div class="bar-row"><span class="bar-label">Surabaya</span><div class="bar-track"><div class="bar-fill" style="width:30%;background:#b5d7bf"></div></div><span class="bar-val">7 d</span></div></div>' },
+    { id: 'sales-margin', category: 'Sales', title: 'Gross margin trend', type: 'Chart', size: 'M', sizes: ['M','L','XL'], desc: 'Track monthly gross margin across selected branches.', body: '<div class="bar-chart"><div class="bar-row"><span class="bar-label">Q1</span><div class="bar-track"><div class="bar-fill" style="width:64%;background:#d6a15c"></div></div><span class="bar-val">21.4%</span></div><div class="bar-row"><span class="bar-label">Q2</span><div class="bar-track"><div class="bar-fill" style="width:73%;background:#d6a15c"></div></div><span class="bar-val">23.8%</span></div><div class="bar-row"><span class="bar-label">Q3</span><div class="bar-track"><div class="bar-fill" style="width:81%;background:#d6a15c"></div></div><span class="bar-val">25.1%</span></div></div>' },
+    { id: 'sales-transactions', category: 'Sales', title: 'Transactions by branch', type: 'Chart', size: 'M', sizes: ['M','L'], desc: 'Compare transaction volume across branches.', body: '<div class="bar-chart"><div class="bar-row"><span class="bar-label">Palembang</span><div class="bar-track"><div class="bar-fill" style="width:88%;background:#d6a15c"></div></div><span class="bar-val">18.2k</span></div><div class="bar-row"><span class="bar-label">Medan</span><div class="bar-track"><div class="bar-fill" style="width:63%;background:#d6a15c"></div></div><span class="bar-val">13.1k</span></div><div class="bar-row"><span class="bar-label">Surabaya</span><div class="bar-track"><div class="bar-fill" style="width:48%;background:#d6a15c"></div></div><span class="bar-val">9.8k</span></div></div>' }
+  ];
+
+  function toast(message) {
+    toastNode.textContent = message;
+    toastNode.classList.add('show');
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () { toastNode.classList.remove('show'); }, 1900);
+  }
+  function allowedSizes(sizes) { return sizes.split(','); }
+  function setSizeSelects(root) {
+    root.querySelectorAll('[data-size-control]').forEach(function (select) {
+      var panel = select.closest('.widget');
+      var sizes = allowedSizes(panel.dataset.sizes || panel.dataset.size);
+      select.innerHTML = sizes.map(function (size) { return '<option value="' + size + '"' + (size === panel.dataset.size ? ' selected' : '') + '>' + size + '</option>'; }).join('');
+    });
+  }
+  function panelExists(id) { return !!grid.querySelector('[data-panel="' + id + '"]'); }
+  function renderLibrary() {
+    var items = catalog.filter(function (item) { return filter === 'All' || item.category === filter; });
+    libraryGrid.innerHTML = items.map(function (item) {
+      var exists = panelExists(item.id);
+      var color = categoryClass[item.category];
+      return '<article class="library-card" data-library-category="' + item.category + '">' +
+        '<div class="library-icon ' + color + '">' + (icons[item.type] || icons.Chart) + '</div>' +
+        '<div class="library-content"><div class="library-top"><span class="library-title">' + item.title + '</span><span class="size-badge">' + item.size + '</span></div>' +
+        '<div class="library-desc">' + item.desc + '</div><div class="library-foot"><span class="size-options">Sizes: ' + item.sizes.join(' · ') + '</span>' +
+        '<button class="library-add" type="button" data-add-id="' + item.id + '"' + (exists ? ' disabled' : '') + '>' + (exists ? 'On Monitor' : 'Add panel') + '</button></div></div></article>';
+    }).join('');
+  }
+  function genericPanel(item) {
+    var color = categoryClass[item.category];
+    var options = item.sizes.map(function (size) { return '<option' + (size === item.size ? ' selected' : '') + '>' + size + '</option>'; }).join('');
+    return '<article class="widget" data-panel="' + item.id + '" data-category="' + item.category + '" data-size="' + item.size + '" data-sizes="' + item.sizes.join(',') + '">' +
+      '<div class="widget-head"><div class="widget-title-area"><div class="widget-meta"><span class="category ' + color + '">' + item.category + '</span><span class="widget-type">' + item.type + '</span></div><h2>' + item.title + '</h2><p class="widget-sub">' + item.desc + '</p></div>' +
+      '<div class="widget-edit"><select class="size-select" data-size-control aria-label="Panel size">' + options + '</select><button class="remove" data-remove aria-label="Remove ' + item.title + ' panel">×</button></div>' +
+      '<button class="more" aria-label="' + item.title + ' panel options" type="button"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button></div>' +
+      '<div class="added-content">' + item.body + '</div></article>';
+  }
+  function openLibrary() {
+    filter = 'All';
+    document.querySelectorAll('[data-filter]').forEach(function (button) {
+      var active = button.dataset.filter === filter;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+    renderLibrary();
+    libraryBackdrop.hidden = false;
+    libraryBackdrop.querySelector('[data-close-library]').focus();
+  }
+  function closeLibrary() { libraryBackdrop.hidden = true; document.getElementById('addPanel').focus(); }
+  function setEditing(value) {
+    editing = value;
+    app.classList.toggle('editing', editing);
+    editToggle.innerHTML = editing ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span>Done</span>' :
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.2-.8L19 8.4a2.1 2.1 0 0 0-3-3L5.2 16.2 4 20Z"/></svg><span>Customize</span>';
+    editToggle.setAttribute('aria-pressed', String(editing));
+    grid.querySelectorAll('.widget').forEach(function (panel) { panel.draggable = editing; });
+    if (editing) setSizeSelects(grid);
+  }
+  function addPanel(id) {
+    var item = catalog.filter(function (entry) { return entry.id === id; })[0];
+    if (!item || panelExists(id)) return;
+    grid.insertAdjacentHTML('beforeend', genericPanel(item));
+    var panel = grid.querySelector('[data-panel="' + id + '"]');
+    panel.draggable = editing;
+    setSizeSelects(panel);
+    renderLibrary();
+    toast(item.title + ' added to Monitor');
+  }
+
+  editToggle.addEventListener('click', function () { setEditing(!editing); });
+  document.getElementById('addPanel').addEventListener('click', openLibrary);
+  document.getElementById('restore').addEventListener('click', function () {
+    if (window.confirm('Restore the sample Monitor layout?')) window.location.reload();
+  });
+  document.querySelectorAll('[data-filter]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      filter = button.dataset.filter;
+      document.querySelectorAll('[data-filter]').forEach(function (other) {
+        var active = other === button;
+        other.classList.toggle('active', active);
+        other.setAttribute('aria-pressed', String(active));
+      });
+      renderLibrary();
+    });
+  });
+  libraryGrid.addEventListener('click', function (event) {
+    var button = event.target.closest('[data-add-id]');
+    if (button && !button.disabled) addPanel(button.dataset.addId);
+  });
+  libraryBackdrop.addEventListener('click', function (event) {
+    if (event.target === libraryBackdrop || event.target.closest('[data-close-library]')) closeLibrary();
+  });
+  document.querySelector('[data-close-route]').addEventListener('click', function () { routeBackdrop.hidden = true; });
+  routeBackdrop.addEventListener('click', function (event) { if (event.target === routeBackdrop) routeBackdrop.hidden = true; });
+  document.getElementById('planRoute').addEventListener('click', function () { routeBackdrop.hidden = false; document.getElementById('routeStart').focus(); });
+  document.getElementById('saveRoute').addEventListener('click', function () { routeBackdrop.hidden = true; toast('Route saved to your Monitor'); });
+  document.querySelectorAll('[data-map-mode]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var territory = button.dataset.mapMode === 'territory';
+      document.getElementById('outletMap').classList.toggle('territory-view', territory);
+      document.querySelectorAll('[data-map-mode]').forEach(function (other) {
+        var active = other === button;
+        other.classList.toggle('active', active);
+        other.setAttribute('aria-pressed', String(active));
+      });
+    });
+  });
+  grid.addEventListener('change', function (event) {
+    var select = event.target.closest('[data-size-control]');
+    if (select) select.closest('.widget').dataset.size = select.value;
+  });
+  grid.addEventListener('click', function (event) {
+    var remove = event.target.closest('[data-remove]');
+    if (remove) {
+      var panel = remove.closest('.widget');
+      var name = panel.querySelector('h2').textContent;
+      panel.remove();
+      renderLibrary();
+      toast(name + ' removed');
+      return;
+    }
+    var action = event.target.closest('[data-toast]');
+    if (action) toast(action.dataset.toast);
+  });
+  grid.addEventListener('dragstart', function (event) {
+    var panel = event.target.closest('.widget');
+    if (!editing || !panel) { event.preventDefault(); return; }
+    dragged = panel;
+    panel.classList.add('dragging');
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', panel.dataset.panel);
+  });
+  grid.addEventListener('dragend', function () {
+    if (dragged) dragged.classList.remove('dragging');
+    grid.querySelectorAll('.drop-target').forEach(function (panel) { panel.classList.remove('drop-target'); });
+    dragged = null;
+  });
+  grid.addEventListener('dragover', function (event) {
+    if (!editing || !dragged) return;
+    var target = event.target.closest('.widget');
+    if (target && target !== dragged) {
+      event.preventDefault();
+      grid.querySelectorAll('.drop-target').forEach(function (panel) { panel.classList.remove('drop-target'); });
+      target.classList.add('drop-target');
+    }
+  });
+  grid.addEventListener('drop', function (event) {
+    if (!editing || !dragged) return;
+    var target = event.target.closest('.widget');
+    if (!target || target === dragged) return;
+    event.preventDefault();
+    var rect = target.getBoundingClientRect();
+    grid.insertBefore(dragged, event.clientX < rect.left + rect.width / 2 ? target : target.nextSibling);
+    target.classList.remove('drop-target');
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') {
+      if (!libraryBackdrop.hidden) closeLibrary();
+      if (!routeBackdrop.hidden) routeBackdrop.hidden = true;
+    }
+  });
+  setSizeSelects(grid);
+})();
+</script>
+</body>
+</html>

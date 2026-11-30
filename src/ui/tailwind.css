@@ -1,0 +1,38 @@
+/* Tailwind for shadcn components, inside the app's shadow root.
+   Utilities only: no preflight, so the app's own plain CSS keeps its look. application.tsx puts that CSS in the `app` layer, below `utilities`,
+   so a utility on a shadcn component beats an element rule such as `button { font: inherit }`. */
+@layer theme, base, app, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source("..");
+@import "tw-animate-css";
+
+/* shadcn's token names, pointing at the app's :host tokens (see app.css), so light and dark follow the app */
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--accent);
+  --color-primary-foreground: #fff;
+  --color-secondary: color-mix(in srgb, var(--text) 6%, transparent);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--track);
+  --color-muted-foreground: var(--muted);
+  --color-accent: color-mix(in srgb, var(--text) 6%, transparent);
+  --color-accent-foreground: var(--text);
+  --color-destructive: var(--bad);
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--accent);
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+}
+
+/* what preflight and shadcn's init would set: borders and outlines take the app's colours, not currentColor */
+@layer base {
+  *, ::before, ::after { border-color: var(--line); outline-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+}

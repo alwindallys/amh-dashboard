@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Batch table panel</title>
+<style>
+:root {
+  --bg: #f6f6f5; --surface: #fff; --text: #18181b; --line: #e7e7e4; --soft: color-mix(in srgb, var(--line) 70%, transparent);
+  --accent: #4a6a9c; --muted: #52525b; --faint: #8a8a93; --tint: color-mix(in srgb, var(--accent) 10%, transparent);
+  --hover: #f7f7f6; --bar: #f1f1ef;
+  --red: #be123c; --amber: #b45309; --green: #047857; --slate: #475569;
+  --out: cubic-bezier(.23, 1, .32, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111113; --surface: #18181b; --text: #fafafa; --muted: #a1a1aa; --faint: #71717a; --line: #27272a; --hover: #1f1f23; --bar: #232327;
+    --red: #fb7185; --amber: #fbbf24; --green: #34d399; --slate: #cbd5e1; }
+}
+*, ::before, ::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 14px/20px Inter, system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg { flex: none; display: block; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.page { max-width: 1100px; margin: 0 auto; padding: 24px 24px 48px; }
+.tile { container-type: inline-size; height: 640px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); display: flex; flex-direction: column; overflow: hidden; }
+.th { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 16px 0; }
+.th h2 { flex: 1; margin: 0; font-size: 14px; font-weight: 500; }
+.th .ib { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; color: var(--accent); background: var(--tint); }
+
+.tools { display: flex; align-items: center; gap: 8px; padding: 8px 16px; flex-wrap: wrap; }
+.lab { font-size: 13px; color: var(--muted); }
+.seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--hover); box-shadow: inset 0 0 0 1px var(--soft); }
+.seg button { all: unset; box-sizing: border-box; height: 26px; padding: 0 10px; border-radius: 7px; font-size: 13px; color: var(--muted); cursor: pointer; white-space: nowrap; transition: background 150ms, color 150ms; }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--soft); }
+@media (hover: hover) { .seg button:hover { color: var(--text); } }
+.sel, .q { height: 28px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 13px; padding: 0 8px; }
+.q { width: 190px; max-width: 100%; margin-left: auto; padding: 0 10px; } .q::placeholder { color: var(--faint); }
+
+/* columns, left to right: status ring, batch, product, branch, quantity, expiry */
+.list { --c: 20px 104px minmax(0, 1fr) 130px 90px 200px; flex: 1; min-height: 0; overflow: auto; padding: 0 8px 8px; }
+.list[data-by="Product"], .list[data-by="Branch"] { --c: 20px 104px minmax(0, 1fr) 90px 200px; }
+.list[data-by="Product"] .c-prod, .list[data-by="Branch"] .c-branch { display: none; }
+
+.legend, .row { display: grid; grid-template-columns: var(--c); gap: 12px; align-items: center; padding: 0 12px 0 16px; }
+.legend { position: sticky; top: 0; z-index: 3; height: 28px; background: var(--surface); font-size: 12px; color: var(--faint); }
+.legend .n, .row .n { text-align: right; justify-self: end; }
+
+.gb { all: unset; box-sizing: border-box; position: sticky; top: 28px; z-index: 2; width: 100%; display: grid; grid-template-columns: var(--c); gap: 12px; align-items: center; height: 36px; padding: 0 12px 0 16px; border-radius: 8px; background: var(--bar); cursor: pointer; font-size: 13px; }
+.gb:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.gb .lead { grid-column: 1 / -3; display: flex; align-items: center; gap: 8px; margin-left: -4px; min-width: 0; }
+.gb .nm { font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gb .ct { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gb .tot { grid-column: -3; justify-self: end; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gb .nx { grid-column: -2; justify-self: end; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gb .nx.late { color: var(--red); font-weight: 500; }
+.gb .chev { color: var(--faint); transition: transform 150ms var(--out); }
+.grp { margin-bottom: 2px; }
+.grp[data-closed] .gb .chev { transform: rotate(-90deg); }
+.grp[data-closed] .row, .grp[data-closed] .more { display: none; }
+
+.row { height: 38px; border-radius: 8px; font-size: 14px; font-variant-numeric: tabular-nums; outline: none; }
+.row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) { .row:hover { background: var(--hover); } }
+.row .batch { color: var(--muted); }
+.row .c-prod, .row .c-branch { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .c-branch { color: var(--muted); }
+.row .c-exp { display: flex; justify-content: flex-end; gap: 8px; white-space: nowrap; }
+.row .rel { color: var(--muted); }
+.ic { display: block; }
+.b0 { color: var(--red); } .b1 { color: var(--amber); } .b2 { color: var(--slate); } .b3 { color: var(--green); }
+.row .rel.b2, .row .rel.b3 { color: var(--muted); }
+.neutral { color: var(--faint); }
+
+.more { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 8px 16px 8px 52px; font-size: 13px; color: var(--accent); cursor: pointer; border-radius: 8px; }
+.more:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) { .more:hover { background: var(--hover); } }
+.empty { padding: 56px 16px; text-align: center; color: var(--muted); font-size: 13px; }
+.empty button { margin-top: 12px; height: 28px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); cursor: pointer; }
+.foot { flex: none; padding: 8px 16px; font-size: 12px; line-height: 20px; color: var(--muted); }
+
+/* a narrow tile drops the branch, then the batch number, and keeps what, how many and when */
+@container (max-width: 700px) {
+  .list { --c: 20px 104px minmax(0, 1fr) 90px 190px; }
+  .list[data-by="Product"] { --c: 20px minmax(0, 1fr) 90px 190px; }
+  .c-branch { display: none; }
+}
+@container (max-width: 520px) {
+  .list { --c: 20px minmax(0, 1fr) 80px 120px; }
+  .list:not([data-by="Product"]) .c-batch { display: none; }
+  .row .rel { display: none; }
+  .q { margin-left: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .gb .chev, .seg button { transition: none; } }
+</style>
+</head>
+<body>
+<div class="page"><section class="tile" aria-label="Stock batches">
+  <header class="th"><h2>Stock batches</h2><span class="ib" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg></span></header>
+  <div class="tools" role="toolbar" aria-label="Table options">
+    <span class="lab" id="gl">Group by</span>
+    <div class="seg" role="group" aria-labelledby="gl" id="group"></div>
+    <label class="sr" for="sort">Sort by</label>
+    <select class="sel" id="sort"><option value="exp">Expiry, soonest first</option><option value="qty-d">Quantity, high to low</option><option value="qty-a">Quantity, low to high</option><option value="batch">Batch number</option></select>
+    <input class="q" id="q" type="search" placeholder="Search batch, product or branch" aria-label="Search batch, product or branch" autocomplete="off">
+  </div>
+  <div class="list" id="list" role="list"></div>
+  <div class="foot" id="foot" aria-live="polite"></div>
+</section></div>
+<script>
+const rnd = (a => () => (a = (a + 0x6D2B79F5) | 0, (Math.imul(a ^ a >>> 15, 1 | a) + 0 >>> 0) / 4294967296))(11);
+const DAY = 864e5, today = new Date(); today.setHours(0, 0, 0, 0);
+const products = ["Cooking oil 1 L", "Instant noodles 85 g", "Mineral water 600 ml", "Sweet soy sauce 600 ml", "Biscuits 120 g", "UHT milk 1 L", "Coffee sachet 25 g", "Tea bags 25 s", "Laundry detergent 800 g", "Shampoo 170 ml", "Toothpaste 120 g", "Table salt 500 g"];
+const branches = ["Jakarta", "Bandung", "Surabaya", "Medan", "Makassar"];
+const DATA = Array.from({ length: 170 }, (_, i) => {
+  const d = Math.floor(rnd() * 360) - 35; // days until expiry; some already past
+  return { batch: "B" + (2400 + Math.floor(i / 6)) + "-" + String(100 + i).slice(-3).padStart(3, "0"), product: products[i % 12], branch: branches[Math.floor(rnd() * 5)], qty: 20 + Math.floor(rnd() * 2380), exp: +today + d * DAY };
+});
+const fmt = n => n.toLocaleString("en-US");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const days = o => Math.round((o.exp - +today) / DAY);
+const date = t => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const plural = (n, w) => `${n} ${n === 1 ? w : w === "batch" ? "batches" : w + "s"}`;
+const rel = d => d < 0 ? `Expired ${plural(-d, "day")} ago` : d === 0 ? "Expires today" : d <= 60 ? `in ${plural(d, "day")}` : `in ${plural(Math.round(d / 30), "month")}`;
+const bucket = d => d < 0 ? 0 : d <= 30 ? 1 : d <= 90 ? 2 : 3;
+const BUCKET = ["Expired", "Within 30 days", "Within 3 months", "Later"];
+const svg = (p, s = 16, c = "ic") => `<svg class="${c}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+// the ring changes shape with how urgent the batch is, so colour is never the only signal
+const RING = ['<circle cx="12" cy="12" r="8.5"/><path d="m9 9 6 6M15 9l-6 6"/>', '<circle cx="12" cy="12" r="8.5"/><path d="M12 8v4l2.5 1.5"/>', '<circle cx="12" cy="12" r="8.5" stroke-dasharray="3 3"/>', '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.3 2.3 4.7-4.9"/>'];
+const BOX = '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/>';
+const SHOP = '<path d="M4 9.5 5.5 5h13L20 9.5M4 9.5V19h16V9.5M4 9.5h16M9.5 19v-5h5v5"/>';
+const CHEV = '<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+
+const st = { by: "Product", sort: "exp", q: "", closed: new Set(), more: new Map() };
+const LIMIT = 25;
+const sorters = { exp: (a, b) => a.exp - b.exp, "qty-d": (a, b) => b.qty - a.qty, "qty-a": (a, b) => a.qty - b.qty, batch: (a, b) => a.batch.localeCompare(b.batch) };
+const row = o => { const d = days(o), k = bucket(d); return `<div class="row" role="listitem" tabindex="0" data-nav aria-label="Batch ${o.batch}, ${esc(o.product)}, ${o.branch}, ${fmt(o.qty)} units, ${rel(d)}"><span class="b${k}" title="${BUCKET[k]}">${svg(RING[k])}</span><span class="batch c-batch">${o.batch}</span><span class="c-prod">${esc(o.product)}</span><span class="c-branch">${o.branch}</span><span class="n">${fmt(o.qty)}</span><span class="c-exp"><span>${date(o.exp)}</span><span class="rel b${k}">${rel(d)}</span></span></div>`; };
+
+function groups(l) {
+  if (st.by === "None") return [{ key: "", l }];
+  if (st.by === "Expiry") return BUCKET.map((k, i) => ({ key: k, k: i, l: l.filter(o => bucket(days(o)) === i) })).filter(g => g.l.length);
+  const f = st.by === "Product" ? "product" : "branch";
+  // the group that needs attention first
+  return [...Map.groupBy(l, o => o[f])].map(([key, l]) => ({ key, l, first: Math.min(...l.map(o => o.exp)) })).sort((a, b) => a.first - b.first);
+}
+function draw() {
+  const q = st.q.trim().toLowerCase();
+  const l = DATA.filter(o => !q || (o.batch + o.product + o.branch).toLowerCase().includes(q)).sort(sorters[st.sort]);
+  const list = document.getElementById("list");
+  list.dataset.by = st.by;
+  const legend = `<div class="legend" aria-hidden="true"><span></span><span class="c-batch">Batch</span><span class="c-prod">Product</span><span class="c-branch">Branch</span><span class="n">Quantity</span><span class="n">Expires</span></div>`;
+  list.innerHTML = l.length ? legend + groups(l).map(g => {
+    if (!g.key) return g.l.slice(0, (st.more.get("") || LIMIT)).map(row).join("") + (g.l.length > (st.more.get("") || LIMIT) ? `<button class="more" data-more="" data-nav>Show ${Math.min(LIMIT * 2, g.l.length - (st.more.get("") || LIMIT))} more of ${g.l.length - (st.more.get("") || LIMIT)}</button>` : "");
+    const lead = st.by === "Expiry" ? `<span class="b${g.k}">${svg(RING[g.k])}</span>` : svg(st.by === "Product" ? BOX : SHOP, 16, "ic neutral");
+    const shut = st.closed.has(st.by + g.key), shown = st.more.get(st.by + g.key) || LIMIT, left = g.l.length - shown;
+    const qty = g.l.reduce((a, o) => a + o.qty, 0), late = g.l.filter(o => days(o) < 0).length, nx = !g.first ? "" : late ? `${late} expired` : `Next expiry ${date(g.first)}`;
+    return `<div class="grp" role="group" aria-label="${esc(g.key)}" ${shut ? "data-closed" : ""}><button class="gb" data-nav data-g="${esc(g.key)}" aria-expanded="${!shut}"><span class="lead">${CHEV}${lead}<span class="nm">${esc(g.key)}</span><span class="ct">${plural(g.l.length, "batch")}</span></span><span class="tot">${fmt(qty)}</span><span class="nx${late ? " late" : ""}">${nx}</span></button>${g.l.slice(0, shown).map(row).join("")}${left > 0 ? `<button class="more" data-more="${esc(g.key)}" data-nav>Show ${Math.min(LIMIT, left)} more of ${left}</button>` : ""}</div>`;
+  }).join("") : `<div class="empty"><p>No batches match.</p><button type="button" id="clear">Clear search</button></div>`;
+  const out = l.filter(o => days(o) < 0).length;
+  document.getElementById("foot").textContent = `${plural(l.length, "batch")} of ${DATA.length} · ${fmt(l.reduce((a, o) => a + o.qty, 0))} units${out ? ` · ${out} expired` : ""}`;
+  document.getElementById("clear")?.addEventListener("click", () => { st.q = ""; document.getElementById("q").value = ""; draw(); document.getElementById("q").focus(); });
+}
+const seg = document.getElementById("group");
+seg.innerHTML = ["Product", "Branch", "Expiry", "None"].map(b => `<button type="button" data-by="${b}" aria-pressed="${b === st.by}">${b}</button>`).join("");
+seg.onclick = e => { const b = e.target.closest("[data-by]"); if (!b) return; st.by = b.dataset.by; seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); draw(); };
+document.getElementById("sort").onchange = e => { st.sort = e.target.value; draw(); };
+document.getElementById("q").oninput = e => { st.q = e.target.value; draw(); };
+const list = document.getElementById("list");
+const refocus = sel => list.querySelector(sel)?.focus();
+list.onclick = e => {
+  const g = e.target.closest("[data-g]"), m = e.target.closest("[data-more]");
+  if (g) { const k = st.by + g.dataset.g; st.closed.has(k) ? st.closed.delete(k) : st.closed.add(k); draw(); refocus(`[data-g="${CSS.escape(g.dataset.g)}"]`); }
+  else if (m) { const k = m.dataset.more ? st.by + m.dataset.more : ""; st.more.set(k, (st.more.get(k) || LIMIT) + LIMIT); draw(); refocus(`[data-more="${CSS.escape(m.dataset.more)}"]`) || refocus(".row:last-child"); }
+};
+list.onkeydown = e => {
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+  const nav = [...list.querySelectorAll("[data-nav]")].filter(x => x.offsetParent), i = nav.indexOf(document.activeElement);
+  if (i < 0) return;
+  e.preventDefault();
+  nav[e.key === "Home" ? 0 : e.key === "End" ? nav.length - 1 : Math.max(0, Math.min(nav.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))].focus();
+};
+draw();
+</script>
+</body>
+</html>

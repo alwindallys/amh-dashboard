@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env*
+!.env.example
+# generated build copies kept for the old prototype
+prototypes/chart-exact/
+prototypes/dashboard-5180/

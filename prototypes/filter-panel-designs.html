@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Filter panel designs</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500&display=swap">
+<style>
+/* amhinsight tokens: navy text and icons, periwinkle muted text, faint borders, light-blue page */
+:root{--main:#fff;--raised:#EBF8FF;--hover:#F5F7FA;--border:rgba(233,237,247,.7);--rule:rgba(233,237,247,.6);--text:#00356E;--text-3:#707EAE}
+*{box-sizing:border-box}body{margin:0;padding:24px 16px;background:var(--raised);color:var(--text);font:14px/1.4 Poppins,system-ui,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.wrap{max-width:1100px;margin:0 auto}
+h2{margin:24px 0 8px;font-size:12px;font-weight:500;color:var(--text-3)}
+.card{position:relative;padding:12px;border:1px solid var(--border);border-radius:6px;background:var(--main);box-shadow:0 4px 6px -1px rgba(0,0,0,.1),0 2px 4px -2px rgba(0,0,0,.1)}
+/* every field is the same component, so every column is the same width */
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pf{flex:1 1 200px;max-width:280px;min-width:0}
+.tools{display:flex;gap:8px;margin-left:auto}
+.fb{position:relative;display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--border);border-radius:6px;background:var(--main)}
+.fb:hover{background:var(--hover)}.fb[aria-expanded=true]{border-color:var(--text)}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) 32px;gap:6px;align-items:start}
+.pinb{display:grid;place-items:center;width:32px;height:40px;border-radius:6px;color:var(--text-3)}
+.pinb:hover:not(:disabled){background:var(--hover);color:var(--text)}.pinb[aria-pressed=true]{color:var(--text)}.pinb[aria-pressed=true] svg{fill:currentColor;fill-opacity:.25}
+.pinb:disabled{opacity:.35;cursor:not-allowed}
+.field.ghost{background:var(--hover);color:var(--text-3);cursor:default}.field.ghost:hover{background:var(--hover)}.field.ghost span:first-of-type{flex:1;padding-left:4px;color:var(--text)}
+.sf{flex:1;min-width:0;height:36px}.pop-h .btn{height:36px}.hint{font-size:12px;color:var(--text-3)}
+.foot{margin-top:12px;padding-top:12px;border-top:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.status{color:var(--text-3);font-size:12px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--main);font-size:12px}
+.btn:hover,.field:hover{background:var(--hover)}
+.btn svg{width:14px;height:14px}.btn .n{color:var(--text-3);margin-left:4px}
+.pin{width:32px;padding:0;justify-content:center}.pin[aria-pressed=true]{background:var(--hover)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;max-width:240px;padding:0 8px;border-radius:6px;background:var(--raised);font-size:12px}
+.chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chip svg{width:14px;height:14px}
+.ctl{position:relative;min-width:0}
+.field{display:flex;align-items:center;gap:6px;width:100%;height:40px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--main)}
+.field input{flex:1;min-width:0;padding:0 0 0 4px;border:0;outline:0;background:none;font:inherit;color:var(--text);text-overflow:ellipsis}
+.field input::placeholder{color:var(--text-3)}.field input.on::placeholder{color:var(--text)}
+.r{display:flex;align-items:center;gap:4px;color:var(--text-3)}
+.r .c{font-size:12px}.x{display:grid;place-items:center;width:22px;height:22px;border-radius:4px}.x:hover{background:var(--hover);color:var(--text)}.x svg{width:14px;height:14px}
+.chev{transition:transform 160ms}.open .chev{transform:rotate(180deg)}
+.list{position:absolute;z-index:5;top:100%;left:0;right:0;min-width:220px;margin-top:4px;max-height:288px;overflow:auto;border:1px solid var(--border);border-radius:6px;background:var(--main);box-shadow:0 4px 6px -1px rgba(0,0,0,.1),0 2px 4px -2px rgba(0,0,0,.1)}
+.list.menu-end{left:auto;min-width:160px}
+.opt{display:flex;gap:8px;align-items:flex-start;width:100%;padding:8px 12px;border-radius:6px;text-align:left}
+.opt:hover{background:var(--hover)}
+.opt .t{width:16px;height:16px;margin-top:2px}
+.opt b{display:block;font-weight:400;line-height:1.3}.opt small{display:block;margin-top:2px;color:var(--text-3);line-height:1.3}
+.opt.simple{align-items:center;padding:6px 12px}.opt.simple .t{margin:0}
+.badge{position:absolute;top:-6px;right:-6px;display:grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--text);color:#fff;font-size:11px}
+.pop{position:absolute;z-index:6;top:100%;right:0;margin-top:4px;width:min(360px,calc(100vw - 32px));max-height:min(560px,calc(100vh - 140px));display:flex;flex-direction:column;border:1px solid var(--border);border-radius:6px;background:var(--main);box-shadow:0 4px 6px -1px rgba(0,0,0,.1),0 2px 4px -2px rgba(0,0,0,.1);transform-origin:top right}
+.pop.in{animation:pop 150ms cubic-bezier(.23,1,.32,1)}@keyframes pop{from{opacity:0;transform:scale(.97)}}
+@media (prefers-reduced-motion:reduce){.pop.in{animation:none}}
+.pop-h,.pop-f{display:flex;align-items:center;gap:8px;padding:12px;flex:none}.pop-f{justify-content:space-between}
+.pop-b{overflow:auto;padding:0 12px 12px;flex:1}
+.grp{display:grid;gap:8px;margin-top:12px}.grp:first-child{margin-top:0}
+.grp-h{font-size:12px;font-weight:500;color:var(--text-3)}.grp-h span{margin-left:6px;color:var(--text)}
+.list.inline{position:static;min-width:0;max-height:200px;margin-top:4px;box-shadow:none}
+.chip{cursor:pointer}.chip:hover{background:var(--hover)}
+.wrap{min-height:1600px}
+.dgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
+.dtile{grid-column:span 1;min-width:0;border:1px solid var(--border);border-radius:6px;background:var(--main);padding:13px;display:flex;flex-direction:column;gap:10px;height:150px}
+
+.dtile .ft{font-size:10px;line-height:12px;color:var(--text-3)}
+.dtile.w2{grid-column:span 2}
+.dtile h3{margin:0;font-size:14px;line-height:1.25;font-weight:500;color:var(--text)}
+.dtile p{margin:3px 0 0;font-size:12px;line-height:16px;color:var(--text-3)}
+.dtile .n{font-size:22px;font-weight:500;color:var(--text);margin-top:auto}
+.dtile .bars{display:flex;flex-direction:column;gap:6px;margin-top:auto}.dtile .bars i{display:block;height:8px;border-radius:2px;background:var(--raised)}
+.dtile .th{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}.dtile .ta{display:flex;gap:2px;flex:none}.dtile .ib{display:grid;place-items:center;width:24px;height:24px;border-radius:4px;color:var(--text-3)}.dtile .ib:hover{background:var(--hover);color:var(--text)}
+@media(max-width:700px){.dgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.dtile.w2{grid-column:span 2}}
+.card.stuck{position:sticky;top:0;z-index:50}
+.fpin{position:fixed;top:16px;right:24px;z-index:60;width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--border);border-radius:6px;background:var(--main);box-shadow:0 4px 6px -1px rgba(0,0,0,.1);cursor:pointer}
+.fpin[hidden]{display:none}.fpin svg{width:16px;height:16px}
+.empty{padding:16px;text-align:center;color:var(--text-3)}
+.sep{height:1px;margin:4px 0;background:var(--rule)}
+</style></head><body><div class="wrap">
+<h2>Filter panel: pin the filters you use most to the toolbar, the rest live in the vertical panel</h2>
+<div class="card" id="card"></div>
+<div class="dgrid">
+<article class="dtile rev"><div><h3>Net sales</h3><p>Total for the period</p></div><div class="n">Rp 4,2 M</div><div class="ft">Revenue</div></article>
+<article class="dtile rev"><div><h3>Gross margin</h3><p>Total for the period</p></div><div class="n">Rp 1,1 M</div><div class="ft">Revenue</div></article>
+<article class="dtile inv"><div><h3>Stockout days</h3><p>Total for the period</p></div><div class="n">186</div><div class="ft">Inventory</div></article>
+<article class="dtile rev"><div class="th"><div><h3>Top 10 products</h3><p>Net sales for the period</p></div><div class="ta"><button class="ib" aria-label="Export"><svg viewBox="0 0 24 24"><path d="M12 14V4M8 8l4-4 4 4M4 15v5h16v-5"/></svg></button><button class="ib" aria-label="View as table"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 10v10"/></svg></button><button class="ib" aria-label="Open fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div><div class="bars"><i style="width:92%"></i><i style="width:74%"></i><i style="width:58%"></i><i style="width:41%"></i></div><div class="ft">Revenue</div></article>
+<article class="dtile w2 rev"><div class="th"><div><h3>Net sales by branch</h3><p>Total for the period</p></div><div class="ta"><button class="ib" aria-label="Export"><svg viewBox="0 0 24 24"><path d="M12 14V4M8 8l4-4 4 4M4 15v5h16v-5"/></svg></button><button class="ib" aria-label="View as table"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 10v10"/></svg></button><button class="ib" aria-label="Open fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div><div class="bars"><i style="width:88%"></i><i style="width:70%"></i><i style="width:52%"></i><i style="width:35%"></i></div><div class="ft">Revenue</div></article>
+<article class="dtile w2 inv"><div class="th"><div><h3>Stockout days by branch</h3><p>Total for the period</p></div><div class="ta"><button class="ib" aria-label="Export"><svg viewBox="0 0 24 24"><path d="M12 14V4M8 8l4-4 4 4M4 15v5h16v-5"/></svg></button><button class="ib" aria-label="View as table"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 10v10"/></svg></button><button class="ib" aria-label="Open fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div><div class="bars"><i style="width:80%"></i><i style="width:62%"></i><i style="width:47%"></i><i style="width:28%"></i></div><div class="ft">Inventory</div></article>
+</div>
+</div>
+<script>
+var I={search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
+ box:'<svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',
+ branch:'<svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>',
+ layers:'<svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>',
+ user:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>',
+ globe:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>',
+ chev:'<svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',x:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+ chk:'<svg class="t" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',eye:'<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+ sliders:'<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>',
+ tag:'<svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1"/></svg>',
+ clock:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+ cash:'<svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>',
+ reset:'<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 109-9M3 4v5h5"/></svg>',pin:'<svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8"/></svg>'};
+// One config per filter; the field, list and clear behaviour are identical for all of them
+var F=[
+ {k:'prod',g:'Inventory',ph:'Products',noun:'products',icon:I.box,o:[['Paracetamol 500 mg tab','OTC · SKU-001'],['Amoxicillin 500 mg caps','Rx · SKU-002'],['Vitamin C 1000 mg','Supplement · SKU-003'],['Omeprazole 20 mg','Rx · SKU-004'],['Cetirizine 10 mg','OTC · SKU-005']]},
+ {k:'br',g:'General',ph:'Branch',noun:'branches',icon:I.branch,o:[['Aceh','BR-01'],['Bali','BR-02'],['Malang','BR-03'],['Palembang','BR-04'],['Surabaya','BR-05']]},
+ {k:'rg',g:'General',ph:'Region',noun:'regions',icon:I.globe,o:[['Jawa','Island'],['Sumatra','Island'],['Kalimantan','Island'],['Sulawesi','Island'],['Bali & Nusa Tenggara','Island']]},
+ {k:'cu',g:'Customer',ph:'Customer',noun:'customers',icon:I.user,o:[['Apotek Sehat Sentosa','Retail · Bali'],['Klinik Pratama Medika Husada','Clinic · Malang'],['RSUD Dr. Soetomo','Hospital · Surabaya'],['Toko Obat Berkah','Retail · Medan'],['Klinik Utama Bunda Mulia','Clinic · Makassar']]},
+ {k:'ct',g:'Customer',ph:'Customer type',noun:'types',icon:I.layers,o:[['Retail pharmacy','Apotek'],['Clinic','Klinik'],['Hospital','RS'],['Wholesaler','PBF']]},
+ // g = group inside the vertical "More filters" popup; fields without g stay in the bar
+ {k:'sp',g:'Customer',ph:'Salesperson',noun:'salespeople',icon:I.user,o:[['Rina Wijaya','Jawa'],['Budi Santoso','Sumatra'],['Made Arta','Bali'],['Sari Dewi','Kalimantan']]},
+ {k:'cat',g:'Inventory',ph:'Category',noun:'categories',icon:I.tag,o:[['Prescription (Rx)',''],['Over the counter (OTC)',''],['Supplements',''],['Medical devices','']]},
+ {k:'pri',g:'Inventory',ph:'Principal',noun:'principals',icon:I.box,o:[['PT Medika Prima','Manufacturer'],['PT Farmasi Nusantara','Manufacturer'],['PT Sehat Global','Importer']]},
+ {k:'mv',g:'Inventory',ph:'Movement',noun:'movements',icon:I.layers,o:[['Fast moving',''],['Slow moving',''],['Dead stock','']]},
+ {k:'st',g:'Inventory',ph:'Stock status',noun:'statuses',icon:I.layers,o:[['Healthy',''],['Low stock',''],['Overstock','']]},
+ {k:'ex',g:'Inventory',ph:'Expiry window',noun:'windows',icon:I.clock,o:[['Expired',''],['Under 3 months',''],['3 to 6 months',''],['6 to 12 months','']]},
+ {k:'ch',g:'Revenue',ph:'Channel',noun:'channels',icon:I.globe,o:[['Direct',''],['Tender',''],['E-catalogue','']]},
+ {k:'pt',g:'Revenue',ph:'Payment terms',noun:'terms',icon:I.cash,o:[['Cash',''],['14 days',''],['30 days',''],['60 days','']]},
+ {k:'ob',g:'Revenue',ph:'Overdue bucket',noun:'buckets',icon:I.clock,o:[['Current',''],['1 to 30 days',''],['31 to 60 days',''],['Over 60 days','']]},
+ {k:'is',g:'Revenue',ph:'Invoice status',noun:'statuses',icon:I.cash,o:[['Open',''],['Partially paid',''],['Paid','']]}];
+var G=['General','Customer','Inventory','Revenue'],MAXP=4,PK='amh-pinned-filters',byK={};F.forEach(function(f){byK[f.k]=f});
+// Pins are a per-user layout choice, stored apart from the selected values so clearing filters never unpins
+function loadPins(){try{var v=JSON.parse(localStorage.getItem(PK));if(Array.isArray(v))return v.filter(function(k){return byK[k]}).slice(0,MAXP)}catch(e){}return ['br','prod']}
+function savePins(){try{localStorage.setItem(PK,JSON.stringify(S.pins))}catch(e){}}
+var S={sel:{},pins:[],fq:'',more:false,fresh:false,pin:false,chips:false,panels:{Totals:1,Risk:1,Table:1},open:'',q:''};
+F.forEach(function(f){S.sel[f.k]=[]});S.pins=loadPins();
+var card=document.getElementById('card');
+function field(f,inline){var a=S.sel[f.k],n=a.length,o=S.open===f.k,q=o?S.q.trim().toLowerCase():'';
+ var rows=f.o.filter(function(p){return !q||p.join(' ').toLowerCase().indexOf(q)>-1});
+ rows.sort(function(x,y){return (a.indexOf(y[0])>-1)-(a.indexOf(x[0])>-1)}); // selected first
+ var ph=n===0?f.ph:n===1?a[0]:n+' '+f.noun+' selected';
+ return '<div class="ctl'+(o?' open':'')+'"><label class="field">'+f.icon+'<input data-q="'+f.k+'" class="'+(n?'on':'')+'" role="combobox" aria-expanded="'+o+'" placeholder="'+ph+'" value="'+(o?S.q:'')+'" autocomplete="off"><span class="r">'+
+ (n?'<span class="c">'+n+'/'+f.o.length+'</span>':'')+(n||(o&&S.q)?'<span class="x" role="button" tabindex="0" data-clr="'+f.k+'" aria-label="Clear '+f.noun+'">'+I.x+'</span>':'')+I.chev+'</span></label>'+
+ (o?'<div class="list'+(inline?' inline':'')+'" role="listbox" aria-multiselectable="true">'+(rows.length?rows.map(function(p){var on=a.indexOf(p[0])>-1;return '<button class="opt" role="option" aria-selected="'+on+'" data-o="'+p[0]+'">'+(on?I.chk:'<span class="t"></span>')+'<span><b>'+p[0]+'</b>'+(p[1]?'<small>'+p[1]+'</small>':'')+'</span></button>'}).join(''):'<div class="empty">No matching '+f.noun+'</div>')+'</div>':'')+'</div>'}
+// Vertical popup: one column, grouped; lists open inline so the scrolling popup never clips them
+// Pinned filters live in the toolbar; the panel keeps a ghost row for them so the pin can be undone
+function more(){var q=S.fq.trim().toLowerCase(),hid=0,any=0,full=S.pins.length>=MAXP;
+ F.forEach(function(f){if(S.sel[f.k].length){any++;if(S.pins.indexOf(f.k)<0)hid++}});
+ var body=G.map(function(g){var gf=F.filter(function(f){return f.g===g&&(!q||(f.ph+' '+g).toLowerCase().indexOf(q)>-1)});if(!gf.length)return '';
+  var n=gf.filter(function(f){return S.sel[f.k].length}).length;
+  return '<section class="grp"><div class="grp-h">'+g+(n?'<span>'+n+'</span>':'')+'</div>'+gf.map(function(f){var on=S.pins.indexOf(f.k)>-1;
+   return '<div class="prow">'+(on?'<div class="field ghost">'+f.icon+'<span>'+f.ph+'</span><span class="r">In toolbar</span></div>':field(f,1))+
+    '<button class="pinb" data-pk="'+f.k+'" aria-pressed="'+on+'"'+(!on&&full?' disabled':'')+' aria-label="'+(on?'Unpin ':'Pin ')+f.ph+'" title="'+(on?'Unpin from toolbar':full?'Up to '+MAXP+' pinned':'Pin to toolbar')+'">'+I.pin+'</button></div>'}).join('')+'</section>'}).join('');
+ return '<div class="ctl morewrap"><button class="fb" data-more aria-label="Filters" aria-haspopup="dialog" aria-expanded="'+S.more+'">'+I.sliders+(hid?'<span class="badge" title="'+hid+' active in panel">'+hid+'</span>':'')+'</button>'+
+ (S.more?'<div class="pop'+(S.fresh?' in':'')+'" role="dialog" aria-label="Filters"><div class="pop-h"><label class="field sf">'+I.search+'<input data-fs placeholder="Search filters" value="'+S.fq+'" autocomplete="off"></label>'+(any?'<button class="btn" data-clr="all">'+I.reset+'Clear</button>':'')+'</div><div class="pop-b">'+(body||'<div class="empty">No filters match</div>')+
+ '</div><div class="pop-f"><span class="hint">'+S.pins.length+'/'+MAXP+' pinned</span><button class="btn" data-done>Done</button></div></div>':'')+'</div>'}
+function bar(){return '<div class="bar">'+S.pins.map(function(k){return '<div class="pf">'+field(byK[k])+'</div>'}).join('')+
+ '<div class="tools">'+more()+'</div></div>'}
+function draw(){var f=0;for(var k in S.sel)f+=S.sel[k].length;var pv=Object.keys(S.panels).filter(function(k){return S.panels[k]}).length;
+ var sb=card.querySelector('.pop-b'),st=sb?sb.scrollTop:0;
+ // chips are for crossfilters only (as in amhinsight); normal filters already show their value in their own field
+ var chips=(S.chips?'<button class="chip" data-xc title="Clear crossfilter">'+I.x+'<span>Crossfilter: Movement = Fast</span></button>':'');
+ card.innerHTML=bar()+
+ '<div class="foot"><div class="status">Showing '+(f?'12':'48')+' matching products from 48 total products.</div><div class="acts">'+
+ '<div class="ctl"><button class="btn" data-t="pn">'+I.eye+'Panels<span class="n">'+pv+'/3</span></button>'+(S.open==='pn'?'<div class="list menu-end">'+Object.keys(S.panels).map(function(k){return '<button class="opt simple" data-pn="'+k+'">'+(S.panels[k]?I.chk:'<span class="t"></span>')+k+'</button>'}).join('')+'<div class="sep"></div><button class="opt simple" data-pn="*"><span class="t"></span>Show all</button></div>':'')+'</div>'+
+ '<button class="btn" data-xc>'+I.x+'Clear crossfilters</button>'+(f?'<button class="btn" data-clr="all">'+I.reset+'Clear filters</button>':'')+
+ '<button class="btn pin" data-pin aria-pressed="'+S.pin+'" aria-label="Stick filters">'+I.pin+'</button></div></div>'+
+ (chips?'<div class="chips">'+chips+'</div>':'');
+ card.classList.toggle('stuck',S.pin);fp();
+ S.fresh=false;var nb=card.querySelector('.pop-b');if(nb)nb.scrollTop=st}
+function focusQ(p){var q=card.querySelector('[data-q="'+S.open+'"]');if(q){q.focus();if(p!=null)q.setSelectionRange(p,p)}}
+card.addEventListener('click',function(e){var t=e.target.closest('[data-clr]');
+ if(e.target.closest('[data-more]')){S.more=!S.more;S.fresh=S.more;S.fq='';S.open='';S.q='';draw();return}
+ if(e.target.closest('[data-done]')){S.more=false;S.fq='';draw();return}
+ if(t=e.target.closest('[data-pk]')){var pk=t.dataset.pk,pi=S.pins.indexOf(pk);if(pi>-1)S.pins.splice(pi,1);else if(S.pins.length<MAXP)S.pins.push(pk);else return;S.open='';S.q='';savePins();draw();return}
+ if(t){var k=t.dataset.clr;if(k==='all')for(var x in S.sel)S.sel[x]=[];else if(k==='more')F.forEach(function(x){if(x.g)S.sel[x.k]=[]});else{S.sel[k]=[];S.q=''}draw();if(S.open)focusQ();e.preventDefault();return}
+ if(t=e.target.closest('[data-o]')){var a=S.sel[S.open],i=a.indexOf(t.dataset.o);i<0?a.push(t.dataset.o):a.splice(i,1);draw();focusQ();return}
+ if(t=e.target.closest('[data-pn]')){var k=t.dataset.pn;if(k==='*')for(var p in S.panels)S.panels[p]=1;else if(!(S.panels[k]&&Object.keys(S.panels).filter(function(x){return S.panels[x]}).length===1))S.panels[k]=S.panels[k]?0:1;draw();return}
+ if(e.target.closest('[data-pin]')){S.pin=!S.pin;draw();return}
+ if(e.target.closest('[data-xc]')){S.chips=!S.chips;draw();return}
+ if(t=e.target.closest('[data-t]')){S.open=S.open===t.dataset.t?'':t.dataset.t;draw();return}
+ if(t=e.target.closest('.field')){var q=t.querySelector('[data-q]');if(q&&S.open===q.dataset.q&&!e.target.closest('input')){S.open='';draw()}}});
+card.addEventListener('focusin',function(e){var q=e.target.closest('[data-q]');if(q&&S.open!==q.dataset.q){S.open=q.dataset.q;S.q='';draw();focusQ()}});
+card.addEventListener('input',function(e){if(e.target.matches('[data-fs]')){S.fq=e.target.value;S.open='';var p=e.target.selectionStart;draw();var s=card.querySelector('[data-fs]');s.focus();s.setSelectionRange(p,p);return}
+ if(e.target.matches('[data-q]')){S.q=e.target.value;var p=e.target.selectionStart;draw();focusQ(p)}});
+document.addEventListener('mousedown',function(e){var c=0;
+ if(S.open&&!e.target.closest('.ctl')){S.open='';S.q='';c=1}
+ if(S.more&&!e.target.closest('.morewrap')){S.more=false;S.fq='';c=1}
+ if(c)draw()});
+document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;
+ if(S.open){S.open='';S.q='';draw()}else if(S.more){S.more=false;S.fq='';draw()}});
+// floating pin: shown once the panel has scrolled out of view and is not stuck, like amhinsight
+var fpb=document.createElement('button');fpb.className='fpin';fpb.hidden=true;fpb.setAttribute('aria-label','Stick filters');fpb.title='Stick filters';fpb.innerHTML=I.pin;document.body.appendChild(fpb);
+function fp(){fpb.hidden=S.pin||card.getBoundingClientRect().bottom>0}
+fpb.onclick=function(){S.pin=true;draw()};
+window.addEventListener('scroll',fp,{passive:true});
+draw();
+</script></body></html>

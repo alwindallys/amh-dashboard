@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flat batch table</title>
+<style>
+:root { --bg: #f6f6f5; --surface: #fff; --text: #18181b; --line: #e7e7e4; --muted: #52525b; --faint: #8a8a93; --accent: #4a6a9c; --red: #be123c; --amber: #b45309; --hover: #f7f7f6; }
+@media (prefers-color-scheme: dark) { :root { --bg: #111113; --surface: #18181b; --text: #fafafa; --line: #27272a; --muted: #a1a1aa; --faint: #71717a; --hover: #1f1f23; --red: #fb7185; --amber: #fbbf24; } }
+*, ::before, ::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 14px/20px Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.page { max-width: 900px; margin: 0 auto; padding: 24px; }
+.tile { height: 520px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); display: flex; flex-direction: column; padding: 16px 16px 12px; }
+.top { display: flex; align-items: center; gap: 8px; }
+.top h2 { flex: 1; margin: 0; font-size: 14px; font-weight: 500; color: var(--muted); }
+.q { width: 200px; max-width: 100%; height: 28px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; font-size: 13px; padding: 0 10px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tw { flex: 1; min-height: 0; overflow: auto; margin-top: 8px; }
+/* copied from the panel table in src/app/app.css */
+.tw table { width: 100%; border-collapse: collapse; font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; }
+.tw th { position: sticky; top: 0; background: var(--surface); text-align: left; font-weight: 500; color: var(--muted); }
+.tw th, .tw td { padding: 8px 10px; border-bottom: 1px solid var(--line); } .tw .n { text-align: right; }
+.red { color: var(--red); } .amber { color: var(--amber); }
+.alert { margin-left: 8px; font-size: 13px; }
+.foot { padding-top: 8px; font-size: 12px; color: var(--muted); }
+.empty { padding: 48px 0; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="page"><section class="tile" aria-label="Stock batches">
+  <div class="top"><h2>Stock batches</h2><input class="q" id="q" type="search" placeholder="Search" aria-label="Search product, batch or branch" autocomplete="off"></div>
+  <div class="tw"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table><div class="empty" id="empty" hidden>No batches match.</div></div>
+  <div class="foot" id="foot" aria-live="polite"></div>
+</section></div>
+<script>
+const rnd = (a => () => (a = (a + 0x6D2B79F5) | 0, (Math.imul(a ^ a >>> 15, 1 | a) >>> 0) / 4294967296))(11);
+const DAY = 864e5, today = new Date(); today.setHours(0, 0, 0, 0);
+const products = ["Cooking oil 1 L", "Instant noodles 85 g", "Mineral water 600 ml", "Sweet soy sauce 600 ml", "Biscuits 120 g", "UHT milk 1 L", "Coffee sachet 25 g", "Tea bags 25 s", "Laundry detergent 800 g", "Shampoo 170 ml", "Toothpaste 120 g", "Table salt 500 g"];
+const branches = ["Jakarta", "Bandung", "Surabaya", "Medan", "Makassar"];
+const DATA = Array.from({ length: 170 }, (_, i) => ({ product: products[i % 12], batch: "B" + (2400 + Math.floor(i / 6)) + "-" + String(100 + i).slice(-3), branch: branches[Math.floor(rnd() * 5)], qty: 20 + Math.floor(rnd() * 2380), exp: +today + (Math.floor(rnd() * 360) - 35) * DAY }));
+const COLS = [["product", "Product"], ["batch", "Batch"], ["branch", "Branch"], ["qty", "Quantity", 1], ["exp", "Expiry", 1]];
+const st = { k: "exp", d: 1, q: "" };
+const fmt = n => n.toLocaleString("en-US");
+const date = t => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+// a note only when the batch needs action
+const alert = o => { const d = Math.round((o.exp - +today) / DAY); return d < 0 ? ['<span class="alert red">Expired</span>'] : d <= 30 ? [`<span class="alert amber">${d === 0 ? "Today" : d + (d === 1 ? " day" : " days")} left</span>`] : [""]; };
+const head = document.getElementById("head");
+function draw() {
+  head.innerHTML = COLS.map(([, t, n]) => `<th class="${n ? "n" : ""}">${t}</th>`).join("");
+  const q = st.q.trim().toLowerCase();
+  const l = DATA.filter(o => !q || (o.product + o.batch + o.branch).toLowerCase().includes(q)).sort((a, b) => (a[st.k] > b[st.k] ? 1 : a[st.k] < b[st.k] ? -1 : 0) * st.d);
+  document.getElementById("body").innerHTML = l.slice(0, 100).map(o => `<tr><td>${o.product}</td><td>${o.batch}</td><td>${o.branch}</td><td class="n">${fmt(o.qty)}</td><td class="n">${date(o.exp)}${alert(o)[0]}</td></tr>`).join("");
+  document.getElementById("empty").hidden = l.length > 0;
+  document.getElementById("foot").textContent = `${l.length > 100 ? "Showing 100 of " : ""}${l.length} batches · ${fmt(l.reduce((a, o) => a + o.qty, 0))} units`;
+}
+document.getElementById("q").oninput = e => { st.q = e.target.value; draw(); };
+draw();
+</script>
+</body>
+</html>

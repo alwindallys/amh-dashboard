@@ -1,0 +1,837 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventory table</title>
+<style>
+:root {
+  --bg: #f6f6f5; --surface: #fff; --text: #18181b; --line: #e7e7e4; --soft: color-mix(in srgb, var(--line) 70%, transparent);
+  --accent: #4a6a9c; --muted: #52525b; --faint: #8a8a93; --tint: color-mix(in srgb, var(--accent) 10%, transparent);
+  --hover: #f7f7f6; --sunk: #fafaf9; --track: #ececea;
+  --red: #be123c; --amber: #b45309; --violet: #6d28d9; --green: #047857; --blue: #1e5fa8; --slate: #334155;
+  --out: cubic-bezier(.23, 1, .32, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111113; --surface: #18181b; --text: #fafafa; --muted: #a1a1aa; --faint: #71717a; --line: #27272a; --hover: #1f1f23; --sunk: #1c1c20; --track: #2a2a2e;
+    --red: #fb7185; --amber: #fbbf24; --violet: #a78bfa; --green: #34d399; --blue: #7aa7e0; --slate: #cbd5e1; }
+}
+*, ::before, ::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 14px/20px Inter, system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg { flex: none; }
+
+/* the app around the panel */
+.hdr { height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 24px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.hdr .s { color: var(--faint); }
+.page { max-width: 1280px; margin: 0 auto; padding: 24px 24px 96px; }
+.tile { container-type: inline-size; position: relative; height: 620px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 16px 0 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.th { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 16px; }
+.th h2 { flex: 1; margin: 0; font-size: 14px; font-weight: 500; }
+.acts { display: flex; gap: 4px; }
+.acts span { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); }
+@media (max-width: 640px) { .hdr { padding: 0 16px; } .page { padding: 16px 16px 96px; } }
+
+/* shared text */
+.c-red { color: var(--red); } .c-amber { color: var(--amber); } .c-violet { color: var(--violet); } .c-green { color: var(--green); }
+.c-blue { color: var(--blue); } .c-slate { color: var(--slate); } .c-muted { color: var(--muted); } .c-text { color: var(--text); }
+.m { color: var(--muted); } .f { color: var(--faint); }
+.u { color: var(--muted); font-size: 13px; margin-left: 4px; font-weight: 400; }
+.v { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sub { font-size: 13px; white-space: nowrap; }
+.b { display: flex; align-items: center; gap: 6px; font-weight: 500; white-space: nowrap; }
+.b svg { color: var(--faint); }
+.foot { flex: none; padding: 10px 16px; font-size: 12px; line-height: 20px; color: var(--muted); box-shadow: inset 0 1px var(--soft); }
+.chv { width: 28px; height: 28px; display: inline-grid; place-items: center; border: 1px solid var(--soft); border-radius: 7px; background: var(--surface); color: var(--muted); cursor: pointer; transition: background 150ms, color 150ms; }
+.chv svg { transition: transform 150ms var(--out); }
+[aria-expanded="true"].chv svg { transform: rotate(180deg); }
+@media (hover: hover) { .chv:hover { background: var(--hover); color: var(--text); } }
+.lnk { border: 0; background: none; padding: 4px 6px; border-radius: 6px; color: var(--accent); cursor: pointer; font-size: 13px; }
+
+/* sortable table */
+.sc { flex: 1; min-height: 0; overflow: auto; }
+.sc table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+.sc th { position: sticky; top: 0; z-index: 3; padding: 10px 12px; text-align: left; font-weight: 500; white-space: nowrap;
+  background: color-mix(in srgb, var(--sunk) 88%, transparent); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); box-shadow: inset 0 -1px var(--soft); }
+.sc td { padding: 12px; vertical-align: top; background: var(--surface); box-shadow: inset 0 -1px var(--soft); }
+.sc .n { text-align: right; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sh { all: unset; display: inline-flex; align-items: center; gap: 4px; color: var(--muted); cursor: pointer; border-radius: 4px; font-size: 13px; }
+.sh:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.n .sh { flex-direction: row-reverse; }
+.sh svg { opacity: 0; transition: opacity 150ms, transform 150ms var(--out); }
+[aria-sort="ascending"] .sh, [aria-sort="descending"] .sh { color: var(--text); }
+[aria-sort="ascending"] .sh svg, [aria-sort="descending"] .sh svg { opacity: 1; }
+[aria-sort="ascending"] .sh svg { transform: rotate(180deg); }
+@media (hover: hover) { .sh:hover { color: var(--text); } .sh:hover svg { opacity: .4; } [aria-sort="ascending"] .sh:hover svg, [aria-sort="descending"] .sh:hover svg { opacity: 1; } .sc tbody tr:hover td { background: var(--hover); } }
+.sc tr.bt td { background: var(--sunk); vertical-align: middle; }
+
+/* 1 stacked */
+.st table { min-width: 980px; }
+.st th, .st td { box-shadow: none; }
+.st td { border-radius: 0; }
+.st tbody tr:hover td:first-child, .st tr.bt td:first-child { border-radius: 8px 0 0 8px; }
+.st tbody tr:hover td:last-child, .st tr.bt td:last-child { border-radius: 0 8px 8px 0; }
+.st .chv { border-color: transparent; background: transparent; }
+.tile:has(.st) .foot { box-shadow: none; }
+.st td .sub { margin-top: 10px; }
+.st td.ck { width: 52px; padding-right: 0; }
+.st tr.bt td { padding-top: 10px; padding-bottom: 10px; }
+
+/* 2 compact */
+.cp table { min-width: 1040px; font-size: 13px; }
+.cp td { padding: 0 12px; height: 40px; vertical-align: middle; white-space: nowrap; }
+.cp th:first-child, .cp td:first-child { position: sticky; left: 0; z-index: 2; }
+.cp th:first-child { z-index: 4; }
+.cp.scx td:first-child, .cp.scx th:first-child { box-shadow: inset -1px 0 var(--soft), inset 0 -1px var(--soft); }
+.cp .p { display: flex; align-items: center; gap: 10px; min-width: 300px; max-width: 360px; }
+.cp .p .chv { width: 24px; height: 24px; border-radius: 6px; }
+.cp .p .nm { overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.cp .p .id { color: var(--faint); flex: none; }
+.cp .p .ph { width: 24px; flex: none; }
+.cp tr.bt td { height: 34px; }
+
+/* 3 side detail */
+.md { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+.md .sc table { min-width: 0; }
+.md tbody tr { cursor: pointer; outline: none; }
+.md tbody tr:focus-visible td { box-shadow: inset 0 2px var(--accent), inset 0 -2px var(--accent); }
+.md tbody tr[aria-selected="true"] td { background: var(--tint); }
+.md tbody tr[aria-selected="true"] td:first-child { box-shadow: inset 2px 0 var(--accent), inset 0 -1px var(--soft); }
+.md td .sub { margin-top: 6px; }
+.md .nm { font-weight: 500; }
+.dp { min-height: 0; overflow: auto; padding: 4px 16px 16px; box-shadow: inset 1px 0 var(--soft); background: var(--surface); }
+.dp h3 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 500; }
+.dp .x { display: none; }
+.tags { display: flex; gap: 12px; margin-top: 8px; font-size: 13px; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 16px 0; }
+.stat { padding: 10px 12px; border: 1px solid var(--soft); border-radius: 8px; }
+.stat .k { font-size: 12px; color: var(--muted); }
+.stat .sub { margin-top: 2px; }
+.dp h4 { margin: 0 0 4px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.bl { list-style: none; margin: 0; padding: 0; }
+.bl li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0; box-shadow: inset 0 -1px var(--soft); font-size: 13px; }
+.bl .bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; margin-top: 4px; }
+.bl .bar i { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
+.bl .r { text-align: right; }
+@container (max-width: 760px) {
+  .md { grid-template-columns: minmax(0, 1fr); }
+  .dp { position: absolute; top: 0; right: 0; bottom: 0; width: min(340px, 100%); z-index: 6; padding-top: 16px; box-shadow: -12px 0 32px rgba(0, 0, 0, .14), inset 1px 0 var(--line);
+    transform: translateX(100%); visibility: hidden; transition: transform 220ms var(--out), visibility 0s 220ms; }
+  .dp[data-open] { transform: none; visibility: visible; transition: transform 220ms var(--out); }
+  .dp .x { display: inline-grid; float: right; }
+}
+
+/* 4 by branch */
+.gtb { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; }
+.gs { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 8px; }
+.grp + .grp { margin-top: 4px; }
+.gh { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border-radius: 10px; cursor: pointer; flex-wrap: wrap; }
+.gh:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.grp[data-open] .gh { background: var(--sunk); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+@media (hover: hover) { .gh:hover { background: var(--hover); } }
+.gh > svg { color: var(--faint); transition: transform 150ms var(--out); }
+.grp[data-open] .gh > svg { transform: rotate(90deg); }
+.gh .k { color: var(--muted); font-size: 13px; }
+.gh .sum { margin-left: auto; display: flex; gap: 20px; font-size: 13px; }
+.gh .sum span { white-space: nowrap; }
+.gb { display: none; background: var(--sunk); border-radius: 0 0 10px 10px; padding: 0 4px 4px; }
+.grp[data-open] .gb { display: block; animation: drop 180ms var(--out); }
+@keyframes drop { from { opacity: 0; transform: translateY(-4px); } }
+.gr { display: grid; grid-template-columns: minmax(0, 1fr) 110px 130px 130px 140px; gap: 16px; align-items: start; padding: 10px 12px; background: var(--surface); }
+.gr.hd + .gr { border-radius: 8px 8px 0 0; } .gr:last-child { border-radius: 0 0 8px 8px; }
+.gr + .gr:not(.hd + .gr) { box-shadow: inset 0 1px var(--soft); }
+.gr.hd { background: transparent; padding-top: 8px; padding-bottom: 6px; font-size: 12px; color: var(--faint); }
+.gr .nm { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr .sub { margin-top: 2px; }
+.gr .n { text-align: right; }
+@container (max-width: 760px) { .gr { grid-template-columns: minmax(0, 1fr) 110px 120px; } .gr .mv, .gr .lt { display: none; } .gh .sum .x2 { display: none; } }
+
+.sc th:not([aria-sort]) { color: var(--muted); font-size: 13px; }
+.c-acc { color: var(--accent); }
+
+/* 5 matrix */
+.mx table { min-width: 940px; }
+.mx th:first-child, .mx td:first-child { position: sticky; left: 0; z-index: 2; min-width: 240px; box-shadow: inset -1px 0 var(--soft), inset 0 -1px var(--soft); }
+.mx th:first-child { z-index: 4; }
+.mx td:last-child, .mx th:last-child { box-shadow: inset 1px 0 var(--soft), inset 0 -1px var(--soft); }
+.mx td .sub { margin-top: 4px; }
+.mx .nm { font-weight: 500; }
+
+/* 6 ledger */
+.lg table { min-width: 860px; }
+.lg tr.gl td { padding: 0; background: var(--sunk); }
+.gl button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; font-weight: 500; }
+.gl button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.gl button svg { color: var(--faint); transition: transform 150ms var(--out); }
+.gl [aria-expanded="true"] svg { transform: rotate(90deg); }
+.gl .m { font-weight: 400; font-size: 13px; }
+.lg .nm { font-weight: 500; }
+.lg td .sub { margin-top: 2px; }
+
+/* 7 triage */
+.qs { flex: 1; min-height: 0; overflow: auto; padding: 4px 16px 16px; }
+.tq + .tq { margin-top: 20px; }
+.tq h3 { margin: 0 0 8px; font-size: 14px; font-weight: 500; display: flex; gap: 8px; align-items: baseline; }
+.tq h3 .m { font-weight: 400; font-size: 13px; }
+.ql { border: 1px solid var(--soft); border-radius: 10px; overflow: hidden; margin-top: 8px; }
+.qr { display: grid; grid-template-columns: minmax(0, 1fr) 200px 260px; gap: 16px; padding: 10px 12px; align-items: start; }
+.qr + .qr { box-shadow: inset 0 1px var(--soft); }
+.qr.hd { background: var(--sunk); padding-top: 6px; padding-bottom: 6px; font-size: 12px; color: var(--faint); }
+.qr .n { text-align: right; }
+.qr .nm { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qr .sub { margin-top: 2px; }
+.tq .lnk { padding-left: 0; }
+@container (max-width: 760px) { .qr { grid-template-columns: 1fr 1fr; } .qr > :first-child { grid-column: 1 / -1; } .qr.hd { display: none; } }
+
+/* 8 timeline */
+.tls { flex: 1; min-height: 0; overflow: auto; }
+.tl { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; padding: 8px 16px; align-items: center; box-shadow: inset 0 -1px var(--soft); }
+.tl.hd { position: sticky; top: 0; z-index: 3; padding-top: 6px; padding-bottom: 6px; font-size: 13px; color: var(--muted); background: color-mix(in srgb, var(--sunk) 88%, transparent); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); }
+.tl .nm { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.axis, .strip { position: relative; height: 28px; }
+.axis span { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; font-size: 12px; color: var(--faint); }
+.axis .today { color: var(--text); font-weight: 500; }
+.strip::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line); }
+.strip .past { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: repeating-linear-gradient(135deg, var(--track) 0 2px, transparent 2px 6px); }
+.strip .yr { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--soft); }
+.strip .now { position: absolute; top: -8px; bottom: -8px; width: 1px; background: var(--muted); }
+.strip .bk { position: absolute; top: 50%; width: 6px; border-radius: 2px; background: var(--accent); transform: translate(-50%, -50%); }
+.strip .bk.zero { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--faint); }
+@container (max-width: 760px) { .tl { grid-template-columns: 150px minmax(0, 1fr); } .axis span:nth-of-type(odd):not(.today) { display: none; } }
+
+/* 9 bars */
+.br table { min-width: 980px; }
+.br td { vertical-align: middle; }
+.br .nm { font-weight: 500; }
+.bc { display: flex; align-items: center; justify-content: flex-end; gap: 12px; white-space: nowrap; }
+.bc .t { min-width: 104px; text-align: right; font-size: 13px; }
+.ib { width: 88px; height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; flex: none; }
+.ib i { display: block; height: 100%; border-radius: 3px; background: currentColor; }
+
+/* 10 sheet */
+.ss { flex: 1; min-height: 0; overflow: auto; user-select: none; -webkit-user-select: none; }
+.ss table { table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 13px; font-variant-numeric: tabular-nums; outline: none; }
+.ss table:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ss th, .ss td { height: 32px; padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--surface); box-shadow: inset -1px -1px var(--soft); scroll-margin: 34px 0; }
+.ss td:not(.pc) { scroll-margin-left: 320px; }
+.ss thead th { position: sticky; top: 0; z-index: 3; background: var(--sunk); font-weight: 500; text-align: left; color: var(--muted); overflow: visible; }
+.ss .rn { position: sticky; left: 0; z-index: 2; text-align: right; color: var(--faint); background: var(--sunk); font-weight: 400; }
+.ss .pc { position: sticky; left: 44px; z-index: 2; }
+.ss thead .pc { z-index: 4; } .ss thead .rn { z-index: 5; }
+.ss td.n { text-align: right; }
+.ss td.sel { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.ss td.act { box-shadow: inset 0 0 0 2px var(--accent); }
+.ss tfoot th, .ss tfoot td { position: sticky; bottom: 0; z-index: 2; background: var(--sunk); font-weight: 500; box-shadow: inset 0 1px var(--line), inset -1px 0 var(--soft); }
+.ss tfoot .pc { z-index: 3; } .ss tfoot .rn { z-index: 4; }
+.rz { position: absolute; top: 0; right: -4px; width: 8px; height: 100%; cursor: col-resize; z-index: 1; touch-action: none; }
+@media (hover: hover) { .rz:hover { background: color-mix(in srgb, var(--accent) 40%, transparent); } }
+
+/* 11 views */
+.vt { position: relative; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 16px; }
+.vt .sp { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--track); }
+.seg button { border: 0; background: none; height: 26px; padding: 0 10px; border-radius: 6px; color: var(--muted); font-size: 13px; cursor: pointer; white-space: nowrap; transition: background 150ms, color 150ms; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--soft), 0 1px 2px rgba(0, 0, 0, .06); }
+.seg .c { color: var(--faint); margin-left: 6px; font-variant-numeric: tabular-nums; }
+.btn { height: 30px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 13px; cursor: pointer; transition: background 150ms; }
+@media (hover: hover) { .btn:hover { background: var(--hover); } }
+.menu { position: absolute; right: 16px; top: calc(100% + 6px); z-index: 7; min-width: 190px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 8px 24px rgba(0, 0, 0, .12); display: none; }
+.menu[data-open] { display: block; animation: drop 150ms var(--out); }
+.menu label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+@media (hover: hover) { .menu label:hover { background: var(--hover); } }
+.menu input { margin: 0; accent-color: var(--accent); }
+.vw table { min-width: 760px; }
+.vw td { vertical-align: middle; }
+.vw .nm { font-weight: 500; }
+.vw.dense td { padding-top: 0; padding-bottom: 0; height: 36px; font-size: 13px; }
+
+/* 12 tree */
+.tr2 table { min-width: 820px; }
+.tr2 td { vertical-align: middle; }
+.tr2 .nc { display: flex; align-items: center; gap: 10px; }
+.tr2 .nc .chv { width: 24px; height: 24px; border-radius: 6px; }
+.tr2 tr.lv0 td { background: var(--sunk); }
+.tr2 .nm { font-weight: 500; }
+.tr2 [aria-expanded="true"].chv svg { transform: rotate(90deg); }
+
+/* extras: timeline marks and tooltip, sheet header drag */
+.strip .bk { background: currentColor; cursor: default; }
+.strip .bk::after { content: ""; position: absolute; inset: -6px -6px; }
+.strip .bk:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tip { position: absolute; z-index: 8; pointer-events: none; padding: 6px 8px; border-radius: 8px; background: var(--text); color: var(--surface); font-size: 12px; line-height: 16px; white-space: nowrap; transform: translate(-50%, calc(-100% - 8px)); opacity: 0; transition: opacity 120ms; }
+.tip[data-on] { opacity: 1; }
+.ss thead th[data-p] { cursor: grab; touch-action: none; }
+.ss thead th.drop { box-shadow: inset 3px 0 var(--accent), inset -1px -1px var(--soft); }
+
+@media (prefers-reduced-motion: reduce) { .grp[data-open] .gb, .menu[data-open] { animation: none; } .dp, .dp[data-open] { transition: none !important; } }
+
+/* picker: harness chrome, verbatim from the prototype skill */
+.proto-picker { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(10, 10, 10, 0.82); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 8px 24px rgba(0, 0, 0, 0.24), 0 2px 6px rgba(0, 0, 0, 0.12); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; line-height: 1; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.proto-picker-highlight { position: absolute; top: 4px; left: 0; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); will-change: transform; }
+.proto-picker[data-ready] .proto-picker-highlight { transition: transform 250ms cubic-bezier(0.23, 1, 0.32, 1), width 250ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (prefers-reduced-motion: reduce) { .proto-picker[data-ready] .proto-picker-highlight { transition: none; } }
+.proto-picker-item { position: relative; display: flex; align-items: center; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: rgba(255, 255, 255, 0.55); font: inherit; cursor: pointer; transition: color 150ms ease-out; }
+.proto-picker-item:hover { color: rgba(255, 255, 255, 0.85); }
+.proto-picker-item:active { transform: scale(0.97); }
+.proto-picker-item:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.4); outline-offset: 2px; }
+.proto-picker-item[data-active] { color: #fff; }
+/* harness: twelve variants overflow an iPad, so the pill scrolls sideways */
+.proto-picker { max-width: calc(100vw - 32px); overflow-x: auto; scrollbar-width: none; }
+.proto-picker-item { flex: none; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="hdr">Dashboard <span class="s">›</span> Stock <span class="s">›</span> Overview</div>
+<div id="stage"></div>
+
+<nav class="proto-picker" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Stacked</button>
+  <button class="proto-picker-item">Compact</button>
+  <button class="proto-picker-item">Side detail</button>
+  <button class="proto-picker-item">By branch</button>
+  <button class="proto-picker-item">Matrix</button>
+  <button class="proto-picker-item">Ledger</button>
+  <button class="proto-picker-item">Triage</button>
+  <button class="proto-picker-item">Timeline</button>
+  <button class="proto-picker-item">Bars</button>
+  <button class="proto-picker-item">Sheet</button>
+  <button class="proto-picker-item">Views</button>
+  <button class="proto-picker-item">Tree</button>
+</nav>
+
+<script>
+// ---------- demo inventory (seeded, fixed "today", so every variant shows the same rows) ----------
+const NOW = new Date(2026, 10, 8), DAY = 86400000;
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const BRANCHES = ["Surabaya", "Malang", "Kediri", "Tangerang"];
+const PRODUCTS = [
+  ["Paracetamol 500 mg tablet", "box"], ["Amoxicillin 500 mg capsule", "box"], ["Ceftriaxone 1 g injection", "vial"], ["Omeprazole 20 mg capsule", "box"],
+  ["Metformin 500 mg tablet", "box"], ["Amlodipine 10 mg tablet", "box"], ["Ondansetron 4 mg injection", "ampoule"], ["Ringer lactate 500 ml", "bottle"],
+  ["Dexamethasone 5 mg injection", "ampoule"], ["Salbutamol 2.5 mg nebule", "box"], ["Ketorolac 30 mg injection", "ampoule"], ["Cefixime 100 mg capsule", "box"],
+  ["Ranitidine 50 mg injection", "ampoule"], ["Vitamin B complex tablet", "bottle"], ["Insulin glargine 100 IU/ml pen", "pen"], ["Furosemide 40 mg tablet", "box"],
+  ["Methylprednisolone 125 mg injection", "vial"], ["Sodium chloride 0.9% 500 ml", "bottle"], ["Cetirizine 10 mg tablet", "strip"], ["Atorvastatin 20 mg tablet", "box"],
+];
+const ROWS = [];
+for (const branch of BRANCHES) {
+  for (const [i, [product, unit]] of PRODUCTS.entries()) {
+    if (rnd() < 0.3) continue;
+    const since = rnd() < 0.08 ? null : Math.floor(Math.pow(rnd(), 2.2) * 520);
+    const batches = Array.from({ length: 1 + Math.floor(rnd() * 3.4) }, () => ({
+      id: `B${24 + Math.floor(rnd() * 3)}-${String(1000 + Math.floor(rnd() * 8999))}`,
+      qty: Math.floor(rnd() * rnd() * 420),
+      exp: new Date(NOW.getTime() + Math.floor(-90 + rnd() * 1000) * DAY),
+    })).sort((a, b) => a.exp - b.exp);
+    if (rnd() < 0.07) batches.forEach((b) => { if (b.exp > NOW) b.qty = 0; });
+    const live = batches.filter((b) => b.exp >= NOW);
+    const stock = live.reduce((s, b) => s + b.qty, 0);
+    const expired = batches.filter((b) => b.exp < NOW).reduce((s, b) => s + b.qty, 0);
+    const next = live.find((b) => b.qty > 0)?.exp ?? null;
+    const monthly = since == null || since > 365 ? 0 : Math.max(1, Math.round(stock / (1 + rnd() * 17)));
+    const cover = monthly ? stock / monthly : null;
+    const health = stock === 0 ? "Out of stock" : !monthly ? "Idle stock" : cover < 6 ? "Stockout soon" : cover > 12 ? "Overstock" : "Healthy";
+    const move = i === 13 && rnd() < 0.6 ? "Discontinued" : since == null || since > 365 ? "Dead moving" : rnd() < 0.5 ? "Fast moving" : "Slow moving";
+    ROWS.push({ key: `${branch}-${i}`, branch, product, pid: `PRD-${10200 + i * 37}`, unit, since, last: since == null ? null : new Date(NOW.getTime() - since * DAY), batches, stock, expired, next, cover, health, move });
+  }
+}
+
+// ---------- formatting, following amhinsight's stock rules ----------
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const num = (n) => n.toLocaleString("en-US");
+const qty = (n, u) => `<span class="v">${num(n)}<span class="u">${u}</span></span>`;
+const date = (d) => (d ? d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—");
+const days = (d) => Math.floor((d - NOW) / DAY);
+const rel = (since) => since == null ? "Never sold" : since === 0 ? "Today" : since === 1 ? "1 day ago" : since < 30 ? `${since} days ago` : since < 365 ? `${Math.floor(since / 30)} months ago` : `${(since / 365).toFixed(1)} years ago`;
+const relCls = (since) => (since == null || since > 180 ? "c-red" : since > 90 ? "c-amber" : "c-muted");
+const left = (d) => {
+  if (!d) return ["No expiry data", "c-muted"];
+  const n = days(d), c = n <= 365 ? "c-red" : n <= 547 ? "c-amber" : "c-muted";
+  if (n < 0) return ["Expired", "c-red"];
+  return [n === 0 ? "Expiring today" : n < 30 ? `${n} days left` : n < 365 ? `${Math.floor(n / 30)} months left` : `${(n / 365).toFixed(1)} years left`, c];
+};
+const HEALTH = { "Out of stock": "c-red", "Stockout soon": "c-amber", "Idle stock": "c-slate", Overstock: "c-violet", Healthy: "c-green" };
+const MOVE = { "Fast moving": "c-blue", "Slow moving": "c-amber", "Dead moving": "c-red", Discontinued: "c-slate" };
+const health = (h) => `<span class="${HEALTH[h]}">${h}</span>`;
+const move = (m) => `<span class="${MOVE[m]}">${m}</span>`;
+const expiredText = (q) => (q > 0 ? `<span class="c-red">Expired stock</span>` : `<span class="c-muted">No expired stock</span>`);
+const attention = (r) => r.health === "Out of stock" || r.health === "Stockout soon" || r.expired > 0 || (r.next && days(r.next) <= 365);
+
+const svg = (d, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  building: svg('<path d="M3 13.5V3.5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v10M10 6.5h2a1 1 0 0 1 1 1v6M1.5 13.5h13M5.5 5h2M5.5 7.5h2M5.5 10h2"/>', 14),
+  down: svg('<path d="M4 6l4 4 4-4"/>', 14), right: svg('<path d="M6 4l4 4-4 4"/>', 14),
+  sort: svg('<path d="M4 6l4 4 4-4"/>', 13), close: svg('<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>', 14),
+};
+const ACTS = `<div class="acts" aria-hidden="true"><span>${svg('<path d="M8 2.5v7.5M5 7l3 3 3-3M3 12.5h10"/>')}</span><span>${svg('<path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/>')}</span></div>`;
+const tile = (body, title = "Inventory") => `<div class="page"><article class="tile"><header class="th"><h2>${title}</h2>${ACTS}</header>${body}</article></div>`;
+const foot = (shown) => `<div class="foot">Showing ${num(shown)} of ${num(ROWS.length)} products.</div>`;
+
+// ---------- sorting: click cycles ascending, descending, off (as in amhinsight); empty values sink ----------
+const VAL = { branch: (r) => r.branch, product: (r) => r.product, stock: (r) => r.stock, last: (r) => r.last?.getTime() ?? null, expired: (r) => r.expired, expiry: (r) => r.next?.getTime() ?? null, health: (r) => Object.keys(HEALTH).indexOf(r.health), move: (r) => r.move, cover: (r) => (r.stock ? r.cover : 0) };
+const sortBy = (list, s, val) => !s.k ? list : [...list].sort((a, b) => {
+  const x = val(a, s.k), y = val(b, s.k);
+  if (x == null || y == null) return x == null && y == null ? 0 : x == null ? 1 : -1;
+  return s.d * (typeof x === "number" ? x - y : x.localeCompare(y)) || a.product.localeCompare(b.product);
+});
+const sorted = (s) => sortBy(ROWS, s, (r, k) => VAL[k](r));
+const cycle = (s, k) => { if (s.k !== k) { s.k = k; s.d = 1; } else if (s.d === 1) s.d = -1; else s.k = null; };
+const th = (c, s) => !c.k ? `<th><span class="sr">${c.t || "Expand"}</span></th>`
+  : `<th class="${c.n ? "n" : ""}" aria-sort="${s.k === c.k ? (s.d > 0 ? "ascending" : "descending") : "none"}"><button class="sh" data-k="${c.k}">${c.t}${I.sort}</button></th>`;
+const sortable = (root, s, draw) => root.addEventListener("click", (e) => {
+  const b = e.target.closest(".sh"); if (!b) return;
+  cycle(s, b.dataset.k); draw(); root.querySelector(`.sh[data-k="${b.dataset.k}"]`)?.focus();
+});
+const toggler = (root, open, draw) => root.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-x]"); if (!b) return;
+  const k = b.dataset.x; open.has(k) ? open.delete(k) : open.add(k); draw(); root.querySelector(`[data-x="${k}"]`)?.focus();
+});
+
+// ---------- 1 stacked: amhinsight's inventory table, two lines per cell, rows open into batches ----------
+const stacked = (root) => {
+  const s = { k: "last", d: -1 }, open = new Set();
+  const cols = [{}, { k: "branch", t: "Branch" }, { k: "product", t: "Product" }, { k: "stock", t: "Quantity", n: 1 }, { k: "last", t: "Last transaction", n: 1 }, { k: "expiry", t: "Expiry", n: 1 }];
+  root.innerHTML = tile(`<div class="sc st"><table></table></div>${foot(ROWS.length)}`);
+  const table = root.querySelector("table");
+  const draw = () => {
+    table.innerHTML = `<thead><tr>${cols.map((c) => th(c, s)).join("")}</tr></thead><tbody>${sorted(s).map((r) => {
+      const on = open.has(r.key), [lt, lc] = left(r.next);
+      const main = `<tr><td class="ck"><button class="chv" data-x="${r.key}" aria-expanded="${on}" aria-label="${on ? "Hide" : "Show"} batches for ${esc(r.product)}">${I.down}</button></td>
+        <td>${r.branch}</td>
+        <td><div class="v" style="white-space:normal">${esc(r.product)}</div><div class="sub m">${r.pid}</div></td>
+        <td class="n"><div>${qty(r.stock, r.unit)}</div>${r.health === "Healthy" ? "" : `<div class="sub">${health(r.health)}</div>`}</td>
+        <td class="n m">${r.last ? rel(r.since) : ""}</td>
+        <td class="n">${r.next ? `<div>${date(r.next)}</div>` : ""}${lc === "c-muted" ? "" : `<div class="sub ${lc}">${lt}</div>`}</td></tr>`;
+      const batches = on ? r.batches.map((b) => {
+        const gone = b.exp < NOW, [bt, bc] = left(b.exp);
+        return `<tr class="bt"><td></td><td></td><td><div class="v">${b.id}</div><div class="m" style="font-size:13px">Batch</div></td>
+          <td class="n">${qty(b.qty, r.unit)}</td><td></td>
+          <td class="n"><div class="v">${date(b.exp)}</div>${bc === "c-muted" ? "" : `<div class="sub ${bc}" style="margin-top:2px">${bt}</div>`}</td></tr>`;
+      }).join("") : "";
+      return main + batches;
+    }).join("")}</tbody>`;
+  };
+  sortable(root, s, draw); toggler(root, open, draw); draw();
+};
+
+// ---------- 2 compact: the same data on one line per row, product column pinned while scrolling ----------
+const compact = (root) => {
+  const s = { k: "last", d: -1 }, open = new Set();
+  const cols = [{ k: "product", t: "Product" }, { k: "branch", t: "Branch" }, { k: "move", t: "Movement" }, { k: "stock", t: "Stock", n: 1 }, { k: "health", t: "Health" }, { k: "last", t: "Last sale", n: 1 }, { k: "expired", t: "Expired", n: 1 }, { k: "expiry", t: "Next expiry", n: 1 }];
+  root.innerHTML = tile(`<div class="sc cp"><table></table></div>${foot(ROWS.length)}`);
+  const sc = root.querySelector(".sc"), table = sc.querySelector("table");
+  const draw = () => {
+    table.innerHTML = `<thead><tr>${cols.map((c) => th(c, s)).join("")}</tr></thead><tbody>${sorted(s).map((r) => {
+      const on = open.has(r.key), [lt, lc] = left(r.next);
+      const main = `<tr><td><div class="p"><button class="chv" data-x="${r.key}" aria-expanded="${on}" aria-label="${on ? "Hide" : "Show"} batches for ${esc(r.product)}">${I.down}</button><span class="nm" title="${esc(r.product)}">${esc(r.product)}</span><span class="id">${r.pid}</span></div></td>
+        <td>${r.branch}</td><td>${move(r.move)}</td><td class="n">${qty(r.stock, r.unit)}</td><td>${health(r.health)}</td>
+        <td class="n ${relCls(r.since)}" title="${date(r.last)}">${rel(r.since)}</td>
+        <td class="n">${r.expired ? `<span class="c-red v">${num(r.expired)}</span><span class="u">${r.unit}</span>` : '<span class="f">—</span>'}</td>
+        <td class="n ${lc}" title="${date(r.next)}">${lt}</td></tr>`;
+      const batches = on ? r.batches.map((b) => {
+        const gone = b.exp < NOW, [bt, bc] = left(b.exp);
+        return `<tr class="bt"><td><div class="p"><span class="ph"></span><span class="m">Batch</span><span class="v">${b.id}</span></div></td><td></td><td></td>
+          <td class="n">${qty(gone ? 0 : b.qty, r.unit)}</td><td></td><td></td>
+          <td class="n">${gone ? `<span class="c-red v">${num(b.qty)}</span>` : '<span class="f">—</span>'}</td><td class="n ${bc}" title="${date(b.exp)}">${bt}</td></tr>`;
+      }).join("") : "";
+      return main + batches;
+    }).join("")}</tbody>`;
+  };
+  sc.addEventListener("scroll", () => sc.classList.toggle("scx", sc.scrollLeft > 0), { passive: true });
+  sortable(root, s, draw); toggler(root, open, draw); draw();
+};
+
+// ---------- 3 side detail: a slim list, the selected product's batches and numbers open beside it ----------
+const side = (root) => {
+  const s = { k: "expiry", d: 1 };
+  let sel = null, pane = false;
+  const cols = [{ k: "product", t: "Product" }, { k: "stock", t: "Stock", n: 1 }, { k: "expiry", t: "Next expiry", n: 1 }];
+  root.innerHTML = tile(`<div class="md"><div style="display:flex;flex-direction:column;min-height:0"><div class="sc"><table></table></div>${foot(ROWS.length)}</div><aside class="dp" aria-label="Product detail" aria-live="polite"></aside></div>`);
+  const table = root.querySelector("table"), dp = root.querySelector(".dp");
+  const detail = () => {
+    const r = ROWS.find((x) => x.key === sel); if (!r) return;
+    const all = r.batches.reduce((t, b) => t + b.qty, 0) || 1, [nt, nc] = left(r.next);
+    dp.innerHTML = `<button class="chv x" data-close aria-label="Close detail">${I.close}</button><h3>${esc(r.product)}</h3>
+      <div class="m" style="font-size:13px">${r.pid} · ${r.branch} branch</div>
+      <div class="tags">${move(r.move)}${health(r.health)}</div>
+      <div class="stats">
+        <div class="stat"><div class="k">Stock</div>${qty(r.stock, r.unit)}<div class="sub m">${r.cover ? `${r.cover.toFixed(1)} months cover` : "No sales to cover"}</div></div>
+        <div class="stat"><div class="k">Expired</div>${qty(r.expired, r.unit)}<div class="sub">${expiredText(r.expired)}</div></div>
+        <div class="stat"><div class="k">Last transaction</div><div class="v">${date(r.last)}</div><div class="sub ${relCls(r.since)}">${rel(r.since)}</div></div>
+        <div class="stat"><div class="k">Next expiry</div><div class="v">${date(r.next)}</div><div class="sub ${nc}">${nt}</div></div>
+      </div>
+      <h4>${r.batches.length} ${r.batches.length === 1 ? "batch" : "batches"}</h4>
+      <ul class="bl">${r.batches.map((b) => { const [bt, bc] = left(b.exp); return `<li><span class="v">${b.id}</span><span class="r">${qty(b.qty, r.unit)}</span>
+        <span class="m">${date(b.exp)}</span><span class="r ${bc}">${bt}</span><span class="bar" title="${Math.round((b.qty / all) * 100)}% of this product"><i style="width:${(b.qty / all) * 100}%"></i></span></li>`; }).join("")}</ul>`;
+  };
+  const draw = () => {
+    const rows = sorted(s);
+    if (!sel) sel = rows[0].key;
+    table.innerHTML = `<thead><tr>${cols.map((c) => th(c, s)).join("")}</tr></thead><tbody>${rows.map((r) => {
+      const [lt, lc] = left(r.next);
+      return `<tr data-r="${r.key}" tabindex="${r.key === sel ? 0 : -1}" aria-selected="${r.key === sel}">
+        <td><div class="nm">${esc(r.product)}</div><div class="sub m">${r.branch} · ${r.pid}</div></td>
+        <td class="n"><div>${qty(r.stock, r.unit)}</div><div class="sub">${health(r.health)}</div></td>
+        <td class="n"><div class="v">${date(r.next)}</div><div class="sub ${lc}">${lt}</div></td></tr>`;
+    }).join("")}</tbody>`;
+    detail();
+  };
+  const choose = (tr, focus) => {
+    if (!tr) return;
+    table.querySelectorAll("tbody tr").forEach((x) => { const on = x === tr; x.setAttribute("aria-selected", on); x.tabIndex = on ? 0 : -1; });
+    sel = tr.dataset.r; detail();
+    if (focus) { tr.focus(); tr.scrollIntoView({ block: "nearest" }); }
+  };
+  const openPane = (on) => { pane = on; dp.toggleAttribute("data-open", on); };
+  const backToRow = () => { openPane(false); table.querySelector('tr[aria-selected="true"]')?.focus(); };
+  sortable(root, s, draw);
+  table.addEventListener("click", (e) => { const tr = e.target.closest("tbody tr"); if (tr) { choose(tr); openPane(true); } });
+  table.addEventListener("keydown", (e) => {
+    const tr = e.target.closest("tbody tr"); if (!tr) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); choose(e.key === "ArrowDown" ? tr.nextElementSibling : tr.previousElementSibling, true); }
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPane(true); }
+  });
+  dp.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) backToRow(); });
+  root.addEventListener("keydown", (e) => { if (e.key === "Escape" && pane) backToRow(); });
+  draw();
+};
+
+// ---------- 4 by branch: one group per branch with what needs attention, products inside ----------
+const byBranch = (root) => {
+  const open = new Set([BRANCHES[0]]);
+  const order = (a, b) => attention(b) - attention(a) || (a.next ?? Infinity) - (b.next ?? Infinity);
+  root.innerHTML = tile(`<div class="gtb"><span class="m" style="font-size:13px">${BRANCHES.length} branches · ${ROWS.length} products, most urgent first</span><button class="lnk" data-all></button></div><div class="gs"></div>${foot(ROWS.length)}`);
+  const gs = root.querySelector(".gs"), all = root.querySelector("[data-all]");
+  const draw = () => {
+    gs.innerHTML = BRANCHES.map((br) => {
+      const rows = ROWS.filter((r) => r.branch === br).sort(order), on = open.has(br), need = rows.filter(attention).length;
+      const stock = rows.reduce((t, r) => t + r.stock, 0), expired = rows.reduce((t, r) => t + r.expired, 0);
+      return `<section class="grp" ${on ? "data-open" : ""}><button class="gh" data-x="${br}" aria-expanded="${on}">${I.right}<span class="b">${I.building}${br}</span><span class="k">${rows.length} products</span>
+        <span class="sum"><span class="${need ? "c-red" : "c-green"}">${need ? `${need} need attention` : "All in order"}</span><span class="m x2">Stock <span class="c-text v">${num(stock)}</span></span><span class="m x2">Expired <span class="${expired ? "c-red" : "c-text"} v">${num(expired)}</span></span></span></button>
+        <div class="gb"><div class="gr hd"><span>Product</span><span class="mv">Movement</span><span class="n">Stock</span><span class="n lt">Last sale</span><span class="n">Next expiry</span></div>${rows.map((r) => {
+          const [lt, lc] = left(r.next);
+          return `<div class="gr"><div style="min-width:0"><div class="nm" title="${esc(r.product)}">${esc(r.product)}</div><div class="sub f">${r.pid}</div></div>
+            <div class="mv" style="font-size:13px">${move(r.move)}</div>
+            <div class="n">${qty(r.stock, r.unit)}<div class="sub">${health(r.health)}</div></div>
+            <div class="n lt"><div class="v">${date(r.last)}</div><div class="sub ${relCls(r.since)}">${rel(r.since)}</div></div>
+            <div class="n"><div class="v">${date(r.next)}</div><div class="sub ${lc}">${lt}</div></div></div>`;
+        }).join("")}</div></section>`;
+    }).join("");
+    all.textContent = open.size === BRANCHES.length ? "Collapse all" : "Expand all";
+  };
+  all.addEventListener("click", () => { open.size === BRANCHES.length ? open.clear() : BRANCHES.forEach((b) => open.add(b)); draw(); });
+  toggler(root, open, draw); draw();
+};
+
+// ---------- 5 matrix: one row per product, a column per branch, totals on the right ----------
+const byProduct = PRODUCTS.map(([product, unit], i) => {
+  const at = Object.fromEntries(ROWS.filter((r) => r.product === product).map((r) => [r.branch, r])), rows = Object.values(at);
+  return { product, unit, pid: `PRD-${10200 + i * 37}`, at, total: rows.reduce((t, r) => t + r.stock, 0),
+    out: rows.filter((r) => r.health === "Out of stock").length, low: rows.filter((r) => r.health === "Stockout soon").length };
+}).filter((p) => Object.keys(p.at).length);
+const matrix = (root) => {
+  const s = { k: "product", d: 1 };
+  const cols = [{ k: "product", t: "Product" }, ...BRANCHES.map((b) => ({ k: b, t: b, n: 1 })), { k: "total", t: "All branches", n: 1 }];
+  const val = (p, k) => (k === "product" ? p.product : k === "total" ? p.total : p.at[k]?.stock ?? null);
+  root.innerHTML = tile(`<div class="sc mx"><table></table></div><div class="foot">${byProduct.length} products across ${BRANCHES.length} branches.</div>`);
+  const table = root.querySelector("table");
+  const draw = () => {
+    table.innerHTML = `<thead><tr>${cols.map((c) => th(c, s)).join("")}</tr></thead><tbody>${sortBy(byProduct, s, val).map((p) => `<tr>
+      <td><div class="nm">${esc(p.product)}</div><div class="sub f">${p.pid}</div></td>
+      ${BRANCHES.map((b) => { const r = p.at[b]; return r ? `<td class="n"><div>${qty(r.stock, p.unit)}</div><div class="sub">${health(r.health)}</div></td>` : `<td class="n"><div class="f">—</div><div class="sub f">Not stocked</div></td>`; }).join("")}
+      <td class="n"><div>${qty(p.total, p.unit)}</div><div class="sub">${p.out ? `<span class="c-red">${p.out} ${p.out === 1 ? "branch" : "branches"} out</span>` : p.low ? `<span class="c-amber">${p.low} running low</span>` : `<span class="m">No shortages</span>`}</div></td></tr>`).join("")}</tbody>`;
+  };
+  sortable(root, s, draw); draw();
+};
+
+// ---------- 6 ledger: one row per batch, earliest expiry first, grouped by how soon ----------
+const ledger = (root) => {
+  const all = ROWS.flatMap((r) => r.batches.map((b) => ({ ...b, r }))).sort((a, b) => a.exp - b.exp);
+  const groups = [["Expired", (n) => n < 0], ["Within 30 days", (n) => n < 30], ["Within 3 months", (n) => n < 91], ["Later", () => true]];
+  const at = (b) => groups.findIndex(([, f]) => f(days(b.exp)));
+  const open = new Set(["Expired", "Within 30 days", "Within 3 months"]);
+  root.innerHTML = tile(`<div class="sc lg"><table></table></div><div class="foot">${num(all.length)} batches, earliest expiry first.</div>`);
+  const table = root.querySelector("table");
+  const draw = () => {
+    table.innerHTML = `<thead><tr><th>Expiry</th><th>Product</th><th>Branch</th><th>Batch</th><th class="n">Quantity</th></tr></thead><tbody>${groups.map(([g], gi) => {
+      const list = all.filter((b) => at(b) === gi), on = open.has(g), units = list.reduce((t, b) => t + b.qty, 0);
+      return `<tr class="gl"><td colspan="5"><button data-x="${g}" aria-expanded="${on}">${I.right}${g}<span class="m">${list.length} ${list.length === 1 ? "batch" : "batches"} · ${num(units)} units</span></button></td></tr>${on ? list.map((b) => {
+        const [lt, lc] = left(b.exp);
+        return `<tr><td><div class="v">${date(b.exp)}</div><div class="sub ${lc}">${lt}</div></td>
+          <td><div class="nm">${esc(b.r.product)}</div><div class="sub f">${b.r.pid}</div></td>
+          <td>${b.r.branch}</td><td class="v">${b.id}</td><td class="n">${b.qty ? qty(b.qty, b.r.unit) : `<span class="f">Empty</span>`}</td></tr>`;
+      }).join("") : ""}`;
+    }).join("")}</tbody>`;
+  };
+  toggler(root, open, draw); draw();
+};
+
+// ---------- 7 triage: one short list per problem, each with only the columns that problem needs ----------
+const triage = (root) => {
+  const open = new Set();
+  const soon = ROWS.flatMap((r) => r.batches.filter((b) => b.qty && days(b.exp) >= 0 && days(b.exp) < 30).map((b) => ({ ...b, r })));
+  const name = (r) => `<div style="min-width:0"><div class="nm" title="${esc(r.product)}">${esc(r.product)}</div><div class="sub m">${r.branch} · ${r.pid}</div></div>`;
+  const sale = (r) => `<div class="n"><div class="v">${date(r.last)}</div><div class="sub ${relCls(r.since)}">${rel(r.since)}</div></div>`;
+  const exp = (d) => { const [lt, lc] = left(d); return `<div class="n"><div class="v">${date(d)}</div><div class="sub ${lc}">${lt}</div></div>`; };
+  const sections = [
+    ["Out of stock", ["Product", "Last sale", "Movement"], ROWS.filter((r) => r.health === "Out of stock"), (r) => name(r) + sale(r) + `<div class="n" style="font-size:13px">${move(r.move)}</div>`],
+    ["Expiring within 30 days", ["Product", "Batch", "Expiry"], soon, (b) => name(b.r) + `<div class="n">${qty(b.qty, b.r.unit)}<div class="sub m">${b.id}</div></div>` + exp(b.exp)],
+    ["Dead stock", ["Product", "Stock", "Last sale"], ROWS.filter((r) => r.move === "Dead moving" && r.stock), (r) => name(r) + `<div class="n">${qty(r.stock, r.unit)}<div class="sub">${health(r.health)}</div></div>` + sale(r)],
+    ["Overstock", ["Product", "Stock", "Cover"], ROWS.filter((r) => r.health === "Overstock"), (r) => name(r) + `<div class="n">${qty(r.stock, r.unit)}</div><div class="n"><div class="v">${r.cover.toFixed(1)} months</div><div class="sub c-violet">More than a year of sales</div></div>`],
+  ];
+  const flagged = new Set(sections.flatMap(([, , list]) => list.map((x) => (x.r ?? x).key)));
+  const fine = ROWS.filter((r) => !flagged.has(r.key));
+  const block = (heads, list, row) => `<div class="ql"><div class="qr hd">${heads.map((h, i) => `<span class="${i ? "n" : ""}">${h}</span>`).join("")}</div>${list.map((x) => `<div class="qr">${row(x)}</div>`).join("")}</div>`;
+  root.innerHTML = tile(`<div class="qs"></div><div class="foot">${flagged.size} of ${ROWS.length} products need attention.</div>`);
+  const qs = root.querySelector(".qs");
+  const draw = () => {
+    const on = open.has("fine");
+    qs.innerHTML = sections.map(([t, heads, list, row]) => `<section class="tq"><h3>${t}<span class="m">${list.length}</span></h3>${list.length ? block(heads, list, row) : `<div class="m" style="font-size:13px">Nothing here today.</div>`}</section>`).join("")
+      + `<section class="tq"><h3>Everything else<span class="m">${fine.length}</span></h3><button class="lnk" data-x="fine" aria-expanded="${on}">${on ? "Hide" : "Show"} products in order</button>${on ? block(["Product", "Stock", "Next expiry"], fine, (r) => name(r) + `<div class="n">${qty(r.stock, r.unit)}<div class="sub">${health(r.health)}</div></div>` + exp(r.next)) : ""}</section>`;
+  };
+  toggler(root, open, draw); draw();
+};
+
+// ---------- 8 timeline: every batch as a mark on a shared time axis, today as a line ----------
+const timeline = (root) => {
+  const from = new Date(NOW.getTime() - 90 * DAY), to = new Date(NOW.getTime() + 915 * DAY), pct = (d) => ((d - from) / (to - from)) * 100;
+  const max = Math.max(...ROWS.flatMap((r) => r.batches.map((b) => b.qty)));
+  const ticks = [];
+  for (let d = new Date(from.getFullYear(), Math.ceil((from.getMonth() + 1) / 6) * 6, 1); d < to; d = new Date(d.getFullYear(), d.getMonth() + 6, 1)) ticks.push(d);
+  const label = (d) => d.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+  const now = pct(NOW), lines = ticks.map((t) => `<span class="yr" style="left:${pct(t)}%"></span>`).join("") + `<span class="now" style="left:${now}%"></span>`;
+  root.innerHTML = tile(`<div class="tls"><div class="tl hd"><span>Each mark is a batch at its expiry, taller holds more</span><div class="axis">${ticks.filter((t) => Math.abs(pct(t) - now) > 8).map((t) => `<span style="left:${pct(t)}%">${label(t)}</span>`).join("")}<span class="today" style="left:${now}%">Today</span></div></div>
+    ${sorted({ k: "expiry", d: 1 }).map((r) => `<div class="tl"><div style="min-width:0"><div class="nm" title="${esc(r.product)}">${esc(r.product)}</div><div class="sub m">${r.branch} · ${qty(r.stock, r.unit)}</div></div>
+      <div class="strip"><span class="past" style="width:${now}%"></span>${lines}${r.batches.map((b) => {
+        const [lt, lc] = left(b.exp), t = `${b.id} · ${num(b.qty)} ${r.unit} · ${date(b.exp)} · ${lt}`;
+        return `<span class="bk ${lc === "c-muted" ? "c-acc" : lc}${b.qty ? "" : " zero"}" style="left:${pct(b.exp)}%;height:${b.qty ? 8 + Math.sqrt(b.qty / max) * 16 : 8}px" tabindex="0" role="img" aria-label="${t}" data-tip="${t}"></span>`;
+      }).join("")}</div></div>`).join("")}</div><div class="tip" role="tooltip"></div>${foot(ROWS.length)}`);
+  const tileEl = root.querySelector(".tile"), tip = root.querySelector(".tip");
+  const show = (e) => {
+    const m = e.target.closest?.(".bk"); if (!m) return;
+    const r = m.getBoundingClientRect(), t = tileEl.getBoundingClientRect();
+    tip.textContent = m.dataset.tip;
+    tip.style.left = Math.min(Math.max(r.left + r.width / 2 - t.left, tip.offsetWidth / 2 + 8), t.width - tip.offsetWidth / 2 - 8) + "px";
+    tip.style.top = r.top - t.top + "px"; tip.toggleAttribute("data-on", true);
+  };
+  const hide = (e) => { if (!e.target.closest || e.target.closest(".bk") || e.type === "scroll") tip.removeAttribute("data-on"); };
+  root.addEventListener("pointerover", show); root.addEventListener("focusin", show);
+  root.addEventListener("pointerout", hide); root.addEventListener("focusout", hide);
+  root.querySelector(".tls").addEventListener("scroll", hide, { passive: true });
+};
+
+// ---------- 9 bars: one line per row, with a small bar beside months of cover and time to expiry ----------
+const bars = (root) => {
+  const s = { k: "expiry", d: 1 };
+  const cols = [{ k: "product", t: "Product" }, { k: "branch", t: "Branch" }, { k: "stock", t: "Stock", n: 1 }, { k: "cover", t: "Months of cover", n: 1 }, { k: "expiry", t: "Time to expiry", n: 1 }, { k: "last", t: "Last sale", n: 1 }];
+  const bar = (w, c, text, title) => `<div class="bc" title="${title}"><span class="ib ${c}"><i style="width:${Math.max(0, Math.min(w, 1)) * 100}%"></i></span><span class="t ${c}">${text}</span></div>`;
+  root.innerHTML = tile(`<div class="sc br"><table></table></div>${foot(ROWS.length)}`);
+  const table = root.querySelector("table");
+  const draw = () => {
+    table.innerHTML = `<thead><tr>${cols.map((c) => th(c, s)).join("")}</tr></thead><tbody>${sorted(s).map((r) => {
+      const [lt, lc] = left(r.next), hc = HEALTH[r.health];
+      return `<tr><td><div class="nm">${esc(r.product)}</div><div class="sub f">${r.pid}</div></td><td>${r.branch}</td><td class="n">${qty(r.stock, r.unit)}</td>
+        <td class="n">${bar(r.stock && r.cover ? r.cover / 18 : 0, hc, !r.stock ? "Out of stock" : !r.cover ? "No recent sales" : `${r.cover.toFixed(1)} months`, "Bar runs from 0 to 18 months")}</td>
+        <td class="n">${bar(r.next ? days(r.next) / 730 : 0, lc, lt, `Bar runs from today to 2 years · ${date(r.next)}`)}</td>
+        <td class="n ${relCls(r.since)}" title="${date(r.last)}">${rel(r.since)}</td></tr>`;
+    }).join("")}</tbody>`;
+  };
+  sortable(root, s, draw); draw();
+};
+
+// ---------- 10 sheet: cells you select with the keyboard or mouse, movable and resizable columns, totals, copy ----------
+const sheet = (root) => {
+  const data = [...ROWS].sort((a, b) => a.product.localeCompare(b.product) || a.branch.localeCompare(b.branch));
+  const C = [
+    { t: "Product", w: 260, v: (r) => r.product }, { t: "Branch", w: 110, v: (r) => r.branch }, { t: "Code", w: 100, v: (r) => r.pid },
+    { t: "Stock", w: 84, n: 1, v: (r) => num(r.stock), sum: (r) => r.stock }, { t: "Unit", w: 84, v: (r) => r.unit },
+    { t: "Expired", w: 84, n: 1, v: (r) => num(r.expired), sum: (r) => r.expired }, { t: "Next expiry", w: 116, v: (r) => date(r.next) },
+    { t: "Days left", w: 88, n: 1, v: (r) => (r.next ? num(days(r.next)) : "—") }, { t: "Last sale", w: 116, v: (r) => date(r.last) },
+    { t: "Health", w: 124, v: (r) => r.health, cls: (r) => HEALTH[r.health] }, { t: "Movement", w: 124, v: (r) => r.move, cls: (r) => MOVE[r.move] },
+  ];
+  const W = C.length, H = data.length, order = C.map((_, i) => i); // position 0 stays the frozen product column
+  const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+  let a = { r: 0, c: 0 }, b = { r: 0, c: 0 }, drag = null;
+  const box = () => [Math.min(a.r, b.r), Math.max(a.r, b.r), Math.min(a.c, b.c), Math.max(a.c, b.c)];
+  root.innerHTML = tile(`<div class="gtb"><span class="m" style="font-size:13px" aria-live="polite"></span><button class="lnk" data-copy>Copy</button></div>
+    <div class="ss"><table tabindex="0" role="grid" aria-multiselectable="true" aria-label="Inventory"></table></div><div class="foot">Arrows move, Shift selects, Ctrl+C copies, Alt+arrows move a column. Drag a header to move it, its edge to resize.</div>`);
+  const table = root.querySelector("table"), status = root.querySelector(".gtb span");
+  const width = () => (table.style.width = 44 + C.reduce((t, c) => t + c.w, 0) + "px");
+  const paint = (scroll = true) => {
+    const [y0, y1, x0, x1] = box();
+    for (const td of table.querySelectorAll("tbody td")) {
+      const y = +td.dataset.y, x = +td.dataset.p, on = y >= y0 && y <= y1 && x >= x0 && x <= x1;
+      td.classList.toggle("sel", on); td.classList.toggle("act", y === b.r && x === b.c); td.setAttribute("aria-selected", on);
+    }
+    status.textContent = y1 > y0 || x1 > x0 ? `${y1 - y0 + 1} rows × ${x1 - x0 + 1} columns selected` : `${C[order[b.c]].t}, row ${b.r + 1}`;
+    if (scroll) table.querySelector(`td[data-y="${b.r}"][data-p="${b.c}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+  const draw = () => {
+    table.innerHTML = `<colgroup><col style="width:44px">${order.map((i) => `<col style="width:${C[i].w}px">`).join("")}</colgroup>
+      <thead><tr><th class="rn"><span class="sr">Row</span></th>${order.map((i, p) => `<th class="${p ? "" : "pc"}" data-p="${p}">${C[i].t}<span class="rz" data-rz="${p}"></span></th>`).join("")}</tr></thead>
+      <tbody>${data.map((r, y) => `<tr><th class="rn" data-row="${y}">${y + 1}</th>${order.map((i, p) => `<td data-y="${y}" data-p="${p}" class="${p ? "" : "pc"}${C[i].n ? " n" : ""}${C[i].cls ? " " + C[i].cls(r) : ""}">${esc(C[i].v(r))}</td>`).join("")}</tr>`).join("")}</tbody>
+      <tfoot><tr><th class="rn"></th>${order.map((i, p) => `<td class="${p ? "" : "pc"}${C[i].n ? " n" : ""}">${p ? (C[i].sum ? num(data.reduce((t, r) => t + C[i].sum(r), 0)) : "") : `Total · ${H} rows`}</td>`).join("")}</tr></tfoot>`;
+    width(); paint(false);
+  };
+  const move = (p, q) => { if (p < 1 || q < 1 || q >= W || p === q) return; order.splice(q, 0, order.splice(p, 1)[0]); a = { r: a.r, c: q }; b = { r: b.r, c: q }; draw(); paint(); };
+  const resize = (p, w) => { C[order[p]].w = Math.max(56, Math.round(w)); table.querySelectorAll("col")[p + 1].style.width = C[order[p]].w + "px"; width(); };
+  const copy = async () => {
+    const [y0, y1, x0, x1] = box(), n = (y1 - y0 + 1) * (x1 - x0 + 1);
+    const text = data.slice(y0, y1 + 1).map((r) => order.slice(x0, x1 + 1).map((i) => C[i].v(r)).join("\t")).join("\n");
+    try { await navigator.clipboard.writeText(text); status.textContent = `Copied ${n} ${n === 1 ? "cell" : "cells"}`; } catch { status.textContent = "This browser blocked copying"; }
+  };
+  table.addEventListener("keydown", (e) => {
+    e.stopPropagation(); // arrows and digits belong to the sheet here, not the variant picker
+    const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    if (mod && k === "c") { e.preventDefault(); copy(); return; }
+    if (mod && k === "a") { e.preventDefault(); a = { r: 0, c: 0 }; b = { r: H - 1, c: W - 1 }; paint(false); return; }
+    if (e.key === "Escape") { a = { ...b }; paint(false); return; }
+    const d = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    if (e.altKey && d[1]) { e.shiftKey ? resize(b.c, C[order[b.c]].w + d[1] * 16) : move(b.c, b.c + d[1]); return; }
+    const j = mod ? 1e4 : 1;
+    b = { r: clamp(b.r + d[0] * j, 0, H - 1), c: clamp(b.c + d[1] * j, 0, W - 1) };
+    if (!e.shiftKey) a = { ...b };
+    paint();
+  });
+  table.addEventListener("pointerdown", (e) => {
+    const rz = e.target.closest(".rz"), hd = e.target.closest("thead th[data-p]"), rn = e.target.closest("tbody th[data-row]"), td = e.target.closest("tbody td");
+    if (rz) { e.preventDefault(); drag = { kind: "rz", p: +rz.dataset.rz, x: e.clientX, w: C[order[+rz.dataset.rz]].w }; }
+    else if (hd) drag = { kind: "col", p: +hd.dataset.p };
+    else if (rn) { a = { r: +rn.dataset.row, c: 0 }; b = { r: +rn.dataset.row, c: W - 1 }; paint(false); }
+    else if (td) { b = { r: +td.dataset.y, c: +td.dataset.p }; if (!e.shiftKey) a = { ...b }; if (e.pointerType === "mouse") drag = { kind: "cells" }; paint(false); }
+    else return;
+    if (drag) table.setPointerCapture(e.pointerId);
+    table.focus({ preventScroll: true });
+  });
+  const under = (e, sel) => { const el = root.ownerDocument.elementFromPoint(e.clientX, e.clientY)?.closest(sel); return el && table.contains(el) ? el : null; };
+  table.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    if (drag.kind === "rz") return resize(drag.p, drag.w + e.clientX - drag.x);
+    if (drag.kind === "cells") { const td = under(e, "tbody td"); if (td && (+td.dataset.y !== b.r || +td.dataset.p !== b.c)) { b = { r: +td.dataset.y, c: +td.dataset.p }; paint(false); } return; }
+    const h = under(e, "thead th[data-p]");
+    table.querySelectorAll("thead th[data-p]").forEach((x) => x.classList.toggle("drop", x === h && +x.dataset.p > 0 && +x.dataset.p !== drag.p));
+  });
+  table.addEventListener("pointerup", (e) => {
+    const d = drag; drag = null; if (!d || d.kind !== "col") return;
+    table.querySelectorAll(".drop").forEach((x) => x.classList.remove("drop"));
+    const h = under(e, "thead th[data-p]"); if (!h) return;
+    if (+h.dataset.p === d.p) { a = { r: 0, c: d.p }; b = { r: H - 1, c: d.p }; paint(false); } // a click selects the column
+    else move(d.p, +h.dataset.p);
+  });
+  table.addEventListener("pointercancel", () => { drag = null; });
+  root.querySelector("[data-copy]").addEventListener("click", copy);
+  draw();
+};
+
+// ---------- 11 views: saved views on a segmented toggle, each with its own columns and sort ----------
+const views = (root) => {
+  const COLS = { branch: { t: "Branch" }, move: { t: "Movement" }, stock: { t: "Stock", n: 1 }, cover: { t: "Cover", n: 1 }, health: { t: "Health" }, last: { t: "Last sale", n: 1 }, expired: { t: "Expired", n: 1 }, expiry: { t: "Next expiry", n: 1 } };
+  const CELL = {
+    branch: (r) => `<td>${r.branch}</td>`, move: (r) => `<td>${move(r.move)}</td>`, stock: (r) => `<td class="n">${qty(r.stock, r.unit)}</td>`,
+    cover: (r) => `<td class="n">${r.stock && r.cover ? `${r.cover.toFixed(1)} months` : '<span class="f">—</span>'}</td>`, health: (r) => `<td>${health(r.health)}</td>`,
+    last: (r) => `<td class="n ${relCls(r.since)}" title="${date(r.last)}">${rel(r.since)}</td>`,
+    expired: (r) => `<td class="n">${r.expired ? `<span class="c-red v">${num(r.expired)}</span><span class="u">${r.unit}</span>` : '<span class="f">—</span>'}</td>`,
+    expiry: (r) => { const [lt, lc] = left(r.next); return `<td class="n ${lc}" title="${date(r.next)}">${lt}</td>`; },
+  };
+  const V = [
+    { t: "All", f: () => true, cols: ["branch", "stock", "health", "last", "expiry"], s: { k: "product", d: 1 } },
+    { t: "Expiring", f: (r) => r.expired > 0 || (r.next && days(r.next) <= 365), cols: ["branch", "stock", "expired", "expiry"], s: { k: "expiry", d: 1 } },
+    { t: "Dead stock", f: (r) => r.move === "Dead moving" && r.stock > 0, cols: ["branch", "stock", "last"], s: { k: "last", d: 1 } },
+    { t: "Low cover", f: (r) => r.health === "Out of stock" || r.health === "Stockout soon", cols: ["branch", "stock", "cover", "health", "last"], s: { k: "cover", d: 1 } },
+  ];
+  let vi = 0, dense = false;
+  root.innerHTML = tile(`<div class="vt"><div class="seg" role="group" aria-label="Saved views">${V.map((v, i) => `<button data-v="${i}">${v.t}<span class="c">${ROWS.filter(v.f).length}</span></button>`).join("")}</div>
+    <div class="sp"><div class="seg" role="group" aria-label="Row density"><button data-d="0">Comfortable</button><button data-d="1">Compact</button></div>
+    <button class="btn" data-cols aria-expanded="false" aria-haspopup="true">Columns ${I.down}</button></div>
+    <div class="menu" role="group" aria-label="Columns in this view">${Object.entries(COLS).map(([k, c]) => `<label><input type="checkbox" data-c="${k}">${c.t}</label>`).join("")}</div></div>
+    <div class="sc vw"><table></table></div><div class="foot"></div>`);
+  const table = root.querySelector("table"), sc = root.querySelector(".sc"), ft = root.querySelector(".foot"), menu = root.querySelector(".menu"), cb = root.querySelector("[data-cols]");
+  const draw = () => {
+    const v = V[vi], rows = sortBy(ROWS.filter(v.f), v.s, (r, k) => VAL[k](r));
+    sc.classList.toggle("dense", dense);
+    table.innerHTML = `<thead><tr>${[{ k: "product", t: "Product" }, ...v.cols.map((k) => ({ k, ...COLS[k] }))].map((c) => th(c, v.s)).join("")}</tr></thead><tbody>${rows.map((r) =>
+      `<tr><td><div class="nm">${esc(r.product)}</div>${dense ? "" : `<div class="sub f">${r.pid}</div>`}</td>${v.cols.map((k) => CELL[k](r)).join("")}</tr>`).join("")}</tbody>`;
+    ft.textContent = `Showing ${rows.length} of ${ROWS.length} products.`;
+    root.querySelectorAll("[data-v]").forEach((x) => x.setAttribute("aria-pressed", +x.dataset.v === vi));
+    root.querySelectorAll("[data-d]").forEach((x) => x.setAttribute("aria-pressed", +x.dataset.d === +dense));
+    menu.querySelectorAll("input").forEach((x) => (x.checked = v.cols.includes(x.dataset.c)));
+  };
+  const toggleMenu = (on) => { menu.toggleAttribute("data-open", on); cb.setAttribute("aria-expanded", on); if (on) menu.querySelector("input").focus(); };
+  root.addEventListener("click", (e) => {
+    const t = e.target, sh = t.closest(".sh"), vb = t.closest("[data-v]"), db = t.closest("[data-d]");
+    if (sh) { cycle(V[vi].s, sh.dataset.k); draw(); root.querySelector(`.sh[data-k="${sh.dataset.k}"]`)?.focus(); }
+    else if (vb) { vi = +vb.dataset.v; draw(); }
+    else if (db) { dense = db.dataset.d === "1"; draw(); }
+    else if (t.closest("[data-cols]")) return toggleMenu(!menu.hasAttribute("data-open"));
+    if (!t.closest(".menu")) toggleMenu(false);
+  });
+  menu.addEventListener("change", (e) => {
+    const v = V[vi], k = e.target.dataset.c;
+    v.cols = Object.keys(COLS).filter((c) => (c === k ? e.target.checked : v.cols.includes(c)));
+    if (v.s.k !== "product" && !v.cols.includes(v.s.k)) v.s.k = null;
+    draw();
+  });
+  root.addEventListener("keydown", (e) => { if (e.key === "Escape" && menu.hasAttribute("data-open")) { toggleMenu(false); cb.focus(); } });
+  draw();
+};
+
+// ---------- 12 tree: branch, then product, then batch, in the same columns with totals rolled up ----------
+const tree = (root) => {
+  const open = new Set([`b:${BRANCHES[0]}`]), keys = [...BRANCHES.map((b) => `b:${b}`), ...ROWS.map((r) => `p:${r.key}`)];
+  root.innerHTML = tile(`<div class="gtb"><span></span><button class="lnk" data-all></button></div><div class="sc tr2"><table></table></div>${foot(ROWS.length)}`);
+  const table = root.querySelector("table"), all = root.querySelector("[data-all]");
+  const name = (lv, k, label, body) => `<td><div class="nc" style="padding-left:${lv * 34}px">${k ? `<button class="chv" data-x="${k}" aria-expanded="${open.has(k)}" aria-label="${open.has(k) ? "Collapse" : "Expand"} ${esc(label)}">${I.right}</button>` : '<span style="width:24px;flex:none"></span>'}${body}</div></td>`;
+  const ex = (n, u = "") => (n ? `<span class="c-red v">${num(n)}</span>${u && `<span class="u">${u}</span>`}` : '<span class="f">—</span>');
+  const exp = (d) => { const [lt, lc] = left(d); return `<td class="n ${lc}" title="${date(d)}">${lt}</td>`; };
+  const draw = () => {
+    table.innerHTML = `<thead><tr><th>Name</th><th class="n">Stock</th><th class="n">Expired</th><th class="n">Next expiry</th><th class="n">Last sale</th></tr></thead><tbody>${BRANCHES.map((br) => {
+      const rows = ROWS.filter((r) => r.branch === br).sort((a, b) => a.product.localeCompare(b.product)), kb = `b:${br}`;
+      const nx = rows.map((r) => r.next).filter(Boolean).sort((a, b) => a - b)[0] ?? null, since = Math.min(...rows.map((r) => r.since ?? Infinity));
+      return `<tr class="lv0">${name(0, kb, br, `<span class="b">${I.building}${br}</span><span class="m" style="font-size:13px">${rows.length} products</span>`)}
+        <td class="n v">${num(rows.reduce((t, r) => t + r.stock, 0))}</td><td class="n">${ex(rows.reduce((t, r) => t + r.expired, 0))}</td>${exp(nx)}<td class="n ${relCls(since)}">${rel(since)}</td></tr>`
+        + (open.has(kb) ? rows.map((r) => `<tr>${name(1, `p:${r.key}`, r.product, `<span class="nm">${esc(r.product)}</span><span class="f">${r.pid}</span>`)}
+          <td class="n">${qty(r.stock, r.unit)}</td><td class="n">${ex(r.expired, r.unit)}</td>${exp(r.next)}<td class="n ${relCls(r.since)}">${rel(r.since)}</td></tr>`
+          + (open.has(`p:${r.key}`) ? r.batches.map((b) => { const gone = b.exp < NOW; return `<tr class="bt">${name(2, null, "", `<span class="m">Batch</span><span class="v">${b.id}</span>`)}
+            <td class="n">${qty(gone ? 0 : b.qty, r.unit)}</td><td class="n">${ex(gone ? b.qty : 0, r.unit)}</td>${exp(b.exp)}<td></td></tr>`; }).join("") : "")).join("") : "");
+    }).join("")}</tbody>`;
+    all.textContent = keys.every((k) => open.has(k)) ? "Collapse all" : "Expand all";
+  };
+  all.addEventListener("click", () => { keys.every((k) => open.has(k)) ? open.clear() : keys.forEach((k) => open.add(k)); draw(); });
+  toggler(root, open, draw); draw();
+};
+
+// ---------- picker wiring (prototype skill reference, with a fresh mount per variant) ----------
+const variants = [stacked, compact, side, byBranch, matrix, ledger, triage, timeline, bars, sheet, views, tree];
+let stage = document.getElementById("stage");
+const picker = document.querySelector(".proto-picker");
+const highlight = picker.querySelector(".proto-picker-highlight");
+const items = [...picker.querySelectorAll(".proto-picker-item:not(.proto-picker-replay)")];
+let current = 0;
+function moveHighlight() { const el = items[current]; highlight.style.width = el.offsetWidth + "px"; highlight.style.transform = `translateX(${el.offsetLeft}px)`; }
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  current = i;
+  items.forEach((el, j) => { el.toggleAttribute("data-active", j === i); if (j === i) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current"); });
+  moveHighlight(); items[i].scrollIntoView({ inline: "nearest", block: "nearest" });
+  const url = new URL(location); url.searchParams.set("v", i + 1); history.replaceState(null, "", url);
+  const fresh = stage.cloneNode(false); stage.replaceWith(fresh); stage = fresh; variants[i](fresh);
+}
+items.forEach((el, i) => el.addEventListener("click", () => setActive(i)));
+window.addEventListener("resize", moveHighlight);
+document.addEventListener("keydown", (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= variants.length) setActive(n - 1);
+  else if (e.key === "ArrowRight") setActive((current + 1) % variants.length);
+  else if (e.key === "ArrowLeft") setActive((current - 1 + variants.length) % variants.length);
+});
+setActive((parseInt(new URLSearchParams(location.search).get("v"), 10) || 1) - 1);
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute("data-ready", "")));
+</script>
+</body>
+</html>

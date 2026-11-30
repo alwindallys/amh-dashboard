@@ -1,0 +1,120 @@
+/* amhinsight design, ported to plain CSS. Everything is scoped to .di and takes its values from the --di-* tokens,
+   which follow the page's light or dark scheme the way the home's own tokens do (light-dark). */
+.di {
+  color-scheme: light dark;
+  --di-primary: light-dark(#00356E, #8FC4FF);
+  --di-card: light-dark(#FFFFFF, #0D1A2B);
+  --di-input: light-dark(#F5F7FA, #10213A);
+  --di-border: light-dark(#E9EDF7, #1E3150);
+  --di-text: light-dark(#000000, #E6EEF9);
+  --di-muted: light-dark(#707EAE, #8FA3C4);
+  --di-tint: light-dark(#EBF8FF, #14304F);
+  --di-focus: light-dark(rgba(30, 95, 168, .25), rgba(143, 196, 255, .35));
+  --di-shadow: 0 4px 6px -1px rgb(0 0 0 / .1), 0 2px 4px -2px rgb(0 0 0 / .1);
+  --di-r-sm: 7.2px;
+  --di-r-md: 9.6px;
+  --di-r-lg: 12px;
+  --di-font: Manrope, system-ui, sans-serif;
+  font-family: var(--di-font);
+  color: var(--di-text);
+}
+.di *, .di *::before, .di *::after { box-sizing: border-box; }
+:where(.di) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+:where(.di) button:focus-visible { outline: 2px solid var(--di-focus); outline-offset: 1px; }
+
+/* Filter card */
+.di-card { position: relative; padding: 12px; border: 1px solid var(--di-border); border-radius: var(--di-r-md); background: var(--di-card); }
+.di-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+@media (min-width: 768px) { .di-grid { grid-template-columns: repeat(3, 1fr); } }
+.di-foot { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--di-border) 60%, transparent); }
+.di-bar { display: flex; flex-direction: column; gap: 8px; }
+@media (min-width: 1280px) { .di-bar { flex-direction: row; align-items: center; justify-content: space-between; } }
+.di-status { min-height: 32px; display: inline-flex; align-items: center; padding: 4px 0; font-size: 12px; line-height: 20px; color: var(--di-muted); }
+.di-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.di-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Buttons: the outlined button used for filters, panels and clear */
+.di-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--di-border) 70%, transparent); border-radius: var(--di-r-md); background: var(--di-card); font-size: 12px; color: var(--di-text); transition: background-color 150ms ease; }
+.di-btn svg { width: 14px; height: 14px; flex: none; }
+.di-btn .di-n { color: var(--di-muted); }
+.di-icon { width: 32px; height: 32px; padding: 0; justify-content: center; }
+.di-icon svg { width: 16px; height: 16px; }
+@media (hover: hover) and (pointer: fine) { .di-btn:hover { background: var(--di-input); } }
+
+/* Dropdown trigger and menu */
+.di-select { position: relative; min-width: 0; }
+.di-trigger { width: 100%; padding: 8px 10px; font-size: 14px; }
+.di-trigger[data-sm="true"] { height: 32px; padding-block: 0; }
+.di-trigger .di-l { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.di-trigger .di-l > svg { color: var(--di-primary); width: 16px; height: 16px; }
+.di-trigger .di-t { min-width: 0; padding-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.di-trigger .di-r { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.di-trigger .di-r svg { color: var(--di-muted); width: 14px; height: 14px; transition: transform 150ms ease; }
+.di-trigger[aria-expanded="true"] .di-r svg { transform: rotate(180deg); }
+.di-menu { position: absolute; z-index: 80; top: calc(100% + 4px); left: 0; right: 0; min-width: 128px; max-height: min(520px, 70vh); overflow: auto; padding: 4px; border: 1px solid var(--di-border); border-radius: var(--di-r-md); background: var(--di-card); color: var(--di-text); box-shadow: var(--di-shadow); font-size: 14px; transform-origin: top; animation: di-pop 150ms cubic-bezier(.23, 1, .32, 1); }
+.di-menu[data-end="true"] { left: auto; right: 0; width: max-content; }
+.di-item { position: relative; display: flex; align-items: center; width: 100%; padding: 6px 8px 6px 32px; border-radius: var(--di-r-sm); text-align: left; transition: background-color 100ms ease; }
+.di-item[data-plain="true"] { padding-left: 8px; }
+.di-item .di-chk { position: absolute; left: 8px; display: grid; place-items: center; width: 14px; height: 14px; }
+.di-item .di-chk svg { width: 16px; height: 16px; }
+.di-item[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+.di-item[data-muted="true"] { color: var(--di-muted); }
+.di-item:focus-visible, .di-item[data-active="true"] { outline: 0; background: var(--di-input); }
+@media (hover: hover) and (pointer: fine) { .di-item:hover { background: var(--di-input); } }
+@keyframes di-pop { from { opacity: 0; transform: translateY(-4px); } }
+
+/* Segmented toggle */
+.di-seg { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid color-mix(in srgb, var(--di-border) 70%, transparent); border-radius: var(--di-r-lg); background: color-mix(in srgb, var(--di-input) 80%, transparent); }
+.di-seg button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: var(--di-r-md); font-size: 14px; color: var(--di-muted); white-space: nowrap; transition: background-color 150ms ease, color 150ms ease, transform 160ms cubic-bezier(.23, 1, .32, 1); }
+.di-seg[data-size="xs"] button { font-size: 12px; }
+.di-seg button[aria-pressed="true"] { background: var(--di-card); color: var(--di-text); box-shadow: 0 1px 2px rgb(0 0 0 / .05), 0 0 0 1px color-mix(in srgb, var(--di-border) 70%, transparent); }
+@media (hover: hover) and (pointer: fine) { .di-seg button[aria-pressed="false"]:hover { color: var(--di-text); } }
+
+/* Chip */
+.di-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; max-width: 240px; padding: 0 6px 0 10px; border-radius: 999px; background: color-mix(in srgb, var(--di-primary) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--di-primary) 15%, transparent); color: var(--di-primary); font-size: 12px; }
+.di-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.di-chip button { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; }
+.di-chip svg { width: 12px; height: 12px; }
+@media (hover: hover) and (pointer: fine) { .di-chip button:hover { background: color-mix(in srgb, var(--di-primary) 15%, transparent); } }
+
+/* Panel */
+.di-panel { border: 1px solid var(--di-border); border-radius: var(--di-r-md); background: var(--di-card); animation: di-rise 300ms cubic-bezier(.23, 1, .32, 1); }
+.di-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 10px 0 16px; }
+.di-title { margin: 0; font-size: 16px; font-weight: 500; line-height: 24px; }
+.di-desc { margin: 4px 0 0; font-size: 14px; color: color-mix(in srgb, var(--di-text) 80%, transparent); }
+.di-tools { display: flex; flex: none; align-items: center; gap: 8px; margin-top: -2px; }
+/* the home's tile rule: a row is 150px and rows are 20px apart, so n rows is 150 + (n - 1) * 170px, header included */
+.di-panel { display: flex; flex-direction: column; height: calc(150px + (var(--di-rows, 2) - 1) * 170px); }
+.di-panel > .di-head { flex: none; }
+.di-body { flex: 1; min-height: 0; padding: 8px 16px 16px; }
+@keyframes di-rise { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .di-panel, .di-menu { animation: none; } }
+
+/* Panel header icons: quiet until hovered, as the home's icon buttons */
+.di-ib { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--di-r-sm); color: var(--di-muted); transition: background-color 150ms ease, color 150ms ease; }
+/* all three glyphs fill the same 18px box, so they read as one size */
+.di-ib svg { width: 18px; height: 18px; stroke-width: 1.75; }
+.di-ib[aria-pressed="true"] { background: color-mix(in srgb, var(--di-primary) 10%, transparent); color: var(--di-primary); }
+@media (hover: hover) and (pointer: fine) { .di-ib:hover:not([aria-pressed="true"]) { background: var(--di-input); color: var(--di-text); } }
+.di-panel[data-full="true"] { position: fixed; inset: 16px; z-index: 90; overflow: auto; box-shadow: 0 0 0 100vmax rgb(0 0 0 / .45); animation: none; }
+.di-table-wrap { flex: 1; min-height: 0; overflow: auto; margin: 8px 16px 16px; }
+.di-panel[data-full="true"] { height: auto; }
+.di-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.di-table th, .di-table td { padding: 6px 10px; border-top: 1px solid var(--di-border); text-align: left; white-space: nowrap; font-weight: 400; }
+.di-table thead th { position: sticky; top: 0; border-top: 0; background: var(--di-card); color: var(--di-muted); font-weight: 500; }
+.di-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.di-wide { grid-column: 1 / -1; }
+
+/* Layout customize: a 12 column grid of 150px rows, like the home */
+.di-tiles { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: 150px; grid-auto-flow: dense; gap: 20px; }
+.di-tile { position: relative; min-width: 0; grid-column: span var(--w); grid-row: span var(--h); }
+.di-tile > .di-panel:not([data-full="true"]) { height: 100%; }
+.di-tile[data-drag="true"] { opacity: .45; }
+.di-cover { position: absolute; inset: 0; z-index: 2; display: flex; align-items: flex-start; justify-content: flex-start; padding: 10px; border: 2px dashed var(--di-primary); border-radius: var(--di-r-md); background: color-mix(in srgb, var(--di-card) 55%, transparent); cursor: grab; outline-offset: 2px; }
+.di-cover:focus-visible { outline: 2px solid var(--di-focus); }
+.di-cover > span { padding: 2px 8px; border-radius: 999px; background: var(--di-tint); color: var(--di-text); font-size: 12px; }
+.di-grip { position: absolute; right: 6px; bottom: 6px; width: 24px; height: 24px; border: 0; border-radius: var(--di-r-sm); background: var(--di-primary); color: #fff; cursor: nwse-resize; touch-action: none; display: grid; place-items: center; }
+.di-grip svg { width: 14px; height: 14px; }
+.di-grip:focus-visible { outline: 2px solid var(--di-focus); outline-offset: 2px; }
+@media (max-width: 700px) { .di-tile { grid-column: 1 / -1; } }
+.di-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

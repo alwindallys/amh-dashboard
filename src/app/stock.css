@@ -1,0 +1,83 @@
+/* The Stock panel: the amh Work batch list, drawn with this app's tokens. It sits in the same card as the outlet panels (.covpanel) */
+.stk { --k-row: 36px; --k-head: 32px; --k-gap: 2px; --k-hd: color-mix(in srgb, var(--text) 7%, var(--surface)); --k-grp: color-mix(in srgb, var(--text) 4%, var(--surface)); --k-hover: color-mix(in srgb, var(--text) 5%, var(--surface)); --late: #be123c; --warn: #f59e0b; container-type: inline-size; font-size: 14px; font-variant-numeric: tabular-nums; }
+@media (prefers-color-scheme: dark) { .stk { --late: #fb7185; --warn: #f59e0b; } }
+.k-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 8px; }
+.k-bar .lbl { color: var(--muted); font-size: 14px; } /* the colour of the Width and Height labels in the library detail, at the table's own size */
+/* Group by: names only in a bordered track, the chosen one tinted; pressing it again clears it */
+.k-seg { display: inline-flex; gap: 2px; height: 36px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.k-seg button { display: inline-flex; align-items: center; height: 100%; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; cursor: pointer; transition: background 160ms, color 160ms; }
+.k-seg button[aria-pressed="true"] { background: var(--tint); color: var(--accent); }
+.k-seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (hover: hover) and (pointer: fine) { .k-seg button:not([aria-pressed="true"]):hover { color: var(--text); } }
+/* an action, not an option: plain text with no box, so it cannot be mistaken for a segment of Group by. 114px fits "Collapse all" (70px of text, 6px gap, 14px icon, 12px either side), so it keeps its width when it reads "Expand all" */
+.k-ib { margin-left: auto; width: 114px; height: 36px; padding: 0 10px 0 0; gap: 6px; justify-content: flex-end; border: 0; border-radius: 8px; background: transparent; color: var(--muted); transition: color 140ms; }
+@media (hover: hover) and (pointer: fine) { .k-ib:hover { color: var(--text); } }
+/* the two chevrons point at each other (Collapse all); on Expand all each turns half a circle about its own centre, so they point apart */
+.k-flip path { transform-box: fill-box; transform-origin: center; transition: rotate 240ms cubic-bezier(.77, 0, .175, 1); }
+.k-flip[data-x] path { rotate: 180deg; }
+.k-ib:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.k-bar .search { width: 200px; margin-left: auto; } /* options at the left, actions at the right: Group by on its own, then Collapse all and the search together; all are 36px like the other toolbars */
+.k-ib + .search { margin-left: 0; } /* the button already pushes both to the right */
+.k-t .k-sp td { padding: 0; border: 0; } /* the stand-in for the lines outside the window (StockTable.tsx); its height is set there */
+.k-body { overflow-anchor: none; position: relative; flex: 1; min-height: 0; overflow: auto; scroll-snap-type: y proximity; scroll-padding-top: var(--k-head); }
+/* rows settle just under the sticky headers instead of stopping half cut; the padding is the column header + the group header (a line's box is its height plus the gap above it). The row, header and gap sizes are typed once, on .stk; StockTable.tsx rounds them to whole device pixels and writes the result on .k-body (at a fractional display scale an unrounded size puts rows and gaps between pixels, so they alternate or drift down the list) */
+.k-body:has(.k-g) { scroll-padding-top: calc(var(--k-head) + var(--k-row) + var(--k-gap)); }
+.k-t tr.k-row, .k-t tr.k-g { scroll-snap-align: start; }
+/* the gap between lines is a transparent border above every cell, not the table's border-spacing: spacing also sits below a table's last line, which a header pushed out by the next group is allowed to cover, so the gap shrank to nothing at that moment; with the gap inside the lines every line, in any group and scrolled or not, is one gap from the one above it */
+.k-t { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+.k-t td, .k-t th { border-top: var(--k-gap) solid transparent; background-clip: padding-box; }
+.k-t thead th { height: calc(var(--k-head) + var(--k-gap)); padding: 0 10px; background: linear-gradient(var(--k-hd), var(--k-hd)) padding-box, var(--surface) padding-box; color: var(--muted); font-weight: 500; text-align: left; white-space: nowrap; }
+.k-t thead th:first-child { border-radius: 8px 0 0 8px / calc(8px + var(--k-gap)) 0 0 8px; } .k-t thead th:last-child { border-radius: 0 8px 8px 0 / 0 calc(8px + var(--k-gap)) 8px 0; }
+.k-t th.k-n, .k-t td.k-n { text-align: right; }
+.k-t .k-s { padding-right: 0; } /* the SKU column is as wide as its longest id (127px, "EUROMEDICAL-03") plus the left padding; the Product column's own padding is the gap after it */
+.k-hb { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; border-radius: 4px; }
+.k-hb:hover { color: var(--text); } .k-hb .ar { display: inline-flex; opacity: .35; } .k-hb:hover .ar { opacity: 1; }
+.k-hb:focus-visible, .k-sec:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.k-i { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.k-hb .k-i { width: 12px; height: 12px; }
+.k-off { opacity: .3; }
+.k-t td { height: calc(var(--k-row) + var(--k-gap)); /* a cell's height counts its gap border */ padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k-t tr.k-row { cursor: pointer; }
+.k-t tr.k-row:hover td { background: var(--k-hover) padding-box; }
+.k-t tr.k-row td:first-child { border-radius: 6px 0 0 6px / calc(6px + var(--k-gap)) 0 0 6px; } .k-t tr.k-row td:last-child { border-radius: 0 6px 6px 0 / 0 calc(6px + var(--k-gap)) 6px 0; }
+.k-t tr.k-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* the column header is its own sticky table (opaque, so rows never show in its gaps); each group is a table too, which lets the next group header push the stuck one out. */
+.k-h { margin-top: calc(-1 * var(--k-gap)); } /* its own gap above, which would push it down from the top edge */
+/* the copy of the rows that fold or unfold (StockTable.tsx); it must not snap, take clicks or add room */
+.k-t.k-ghost { position: absolute; margin: 0; padding: 0; pointer-events: none; }
+.k-t.k-ghost tr { scroll-snap-align: none !important; }
+.k-h { position: sticky; top: calc(-1 * var(--k-gap)); z-index: 3; background: var(--surface); }
+.k-t tr.k-g th { position: sticky; top: var(--k-head); z-index: 1; height: calc(var(--k-row) + var(--k-gap)); padding: 0 8px; background: linear-gradient(var(--k-grp), var(--k-grp)) padding-box, var(--surface) padding-box; font-weight: 400; text-align: left; border-radius: 8px / calc(8px + var(--k-gap)) calc(8px + var(--k-gap)) 8px 8px; }
+.k-sec { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 6px; cursor: pointer; width: calc(100% + 16px); height: var(--k-row); margin: 0 -8px; padding: 0 8px; border-radius: 8px; }
+.k-sec .k-cnt { margin: 0 2px 0 auto; color: var(--muted); } /* the count sits at the right edge, in line with the numbers below */
+@media (hover: hover) and (pointer: fine) { .k-sec:hover { background: color-mix(in srgb, var(--text) 4%, var(--k-grp)); } .k-sec:hover .k-chev, tr.k-row:hover .k-chev { color: var(--text); } }
+.k-chev { width: 12px; height: 12px; color: var(--faint); transition: transform 120ms var(--out); }
+.k-sec[aria-expanded="false"] .k-chev, .k-xc .k-chev { transform: rotate(-90deg); }
+tr[aria-expanded="true"] .k-xc .k-chev { transform: none; }
+.k-xc { padding: 0 0 0 8px !important; }
+.k-xc .k-chev { vertical-align: -1.3px; } /* an inline svg sits on the baseline, which puts its middle above the middle of the capitals and digits beside it */
+.k-gt { margin-left: 12px; } .k-gsp { display: inline-block; width: 16px; }
+.k-x { color: var(--faint); text-decoration: line-through; } /* the quantity of an expired batch: not in stock, so lighter than the muted text and struck through (colour alone is not enough) */
+/* grey extras inside a cell (batch count after the name, expiring quantity before the expiry); they only show where the panel is wide enough for the Expiry column to hold them (18cqw is 234px at 1300px, which holds "1,295 strip", the gap and "11 months left") */
+.k-w { display: none; margin-left: 32px; color: var(--faint); }
+.k-e .k-w { margin: 0 24px 0 0; }
+/* fixed blocks so the extras line up down the rows: the name block holds the grey count at one x, the quantity and the expiry text each keep a width (min-width, so a long value pushes only its own row) */
+@container (min-width: 1300px) {
+  .k-w { display: inline; }
+  .k-nm { display: inline-block; min-width: 18ch; }
+  .k-e .k-w { display: inline-block; min-width: 11ch; text-align: right; }
+  .k-u { display: inline-block; min-width: 11ch; text-align: right; }
+}
+.k-m { color: var(--muted); } .k-late { color: var(--late); } .k-warn { color: var(--warn); } .k-gone { color: var(--faint); } /* the same grey as an expired batch's quantity (.k-x), which --muted is too dark for */
+/* sales rank badge: the first three places are gold, silver and bronze, every other place plain grey; no red, which the Expiry column uses and which would read as a fault */
+.k-bd { display: inline-block; padding: 1px 10px; border-radius: 999px; background: color-mix(in srgb, var(--text) 7%, var(--surface)); color: var(--text); font-size: 13px; font-weight: 600; }
+/* digits are tabular, so "#1" to "#9" are one width and "#10" to "#14" another, with no fixed size to keep in step */
+/* the badge is pinned to the cell's left edge, so the badges line up down the column whatever the last-sale text is; the room (floor 172px) holds the widest badge and "17 months ago" */
+.k-t td.k-a { position: relative; }
+.k-a .k-bd { position: absolute; left: 10px; top: 0; bottom: 0; margin: auto 0; height: fit-content; }
+/* flat tints, no gradient: gold, silver and bronze are told apart by hue alone, so the pill stays small and quiet */
+.k-r1 { background: #fde9bd; color: #7a5200; } .k-r2 { background: #dfe3e9; color: #3a424d; } .k-r3 { background: #fbdcc3; color: #a24a12; }
+@media (prefers-color-scheme: dark) { .k-r1 { background: #4f3d0c; color: #f8df8b; } .k-r2 { background: #4a505c; color: #f1f3f6; } .k-r3 { background: #52331a; color: #f2c799; } }
+.k-none { padding: 40px 12px; text-align: center; color: var(--muted); } .k-none p { margin: 0 0 12px; }
+.k-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .k-chev, .k-seg button, .k-flip path { transition: none; } }

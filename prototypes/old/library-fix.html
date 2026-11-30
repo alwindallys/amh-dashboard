@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library redesign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fcfcfb;
+    --surface: #ffffff;
+    --text: #18181b;
+    --muted: #71717a;
+    --faint: #a1a1aa;
+    --line: #e7e7e4;
+    --accent: #2f6fed;
+    --gutter: 24px; /* the one left edge: header, toolbar, sidebar all use it */
+    --header-h: 44px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111113; --surface:#18181b; --text:#fafafa; --muted:#a1a1aa; --faint:#71717a; --line:#27272a; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 400 14px/20px Inter, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; }
+
+  /* header: 44px, hairline under it, breadcrumb at 14px with two clear levels */
+  .header {
+    height: var(--header-h); padding: 0 var(--gutter);
+    display: flex; align-items: center; gap: 12px;
+    border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg) 80%, transparent);
+    backdrop-filter: blur(12px) saturate(160%);
+    position: sticky; top: 0; z-index: 5;
+  }
+  .icon-btn {
+    width: 28px; height: 28px; display: grid; place-items: center;
+    border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer;
+    transition: background 120ms ease-out, transform 120ms ease-out;
+  }
+  .icon-btn:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
+  .icon-btn:active { transform: scale(0.96); }
+  .crumbs { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+  .crumbs a { color: var(--muted); text-decoration: none; transition: color 120ms; }
+  .crumbs a:hover { color: var(--text); }
+  .crumbs svg { color: var(--faint); flex: none; }
+  .crumbs .current { color: var(--text); font-weight: 500; }
+
+  /* toolbar band: its own row, soft hatch so it reads as a deliberate strip */
+  .toolbar {
+    padding: 12px var(--gutter);
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--line);
+    background:
+      repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--text) 3%, transparent) 6px 7px),
+      var(--bg);
+  }
+  .search { position: relative; width: 280px; max-width: 100%; }
+  .search svg { position: absolute; left: 10px; top: 50%; translate: 0 -50%; color: var(--muted); }
+  .search input {
+    width: 100%; height: 36px; padding: 0 12px 0 34px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+    font: inherit; color: var(--text); outline: none;
+    transition: border-color 120ms, box-shadow 120ms;
+  }
+  .search input::placeholder { color: var(--faint); }
+  .search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+  .field { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+  .seg {
+    display: inline-flex; padding: 2px; gap: 2px; height: 36px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+  }
+  .seg button {
+    border: 0; padding: 0 12px; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer;
+    font-size: 13px; transition: background 140ms ease-out, color 140ms;
+  }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); font-weight: 500; }
+  .count { margin-left: auto; color: var(--muted); font-size: 12px; }
+
+  /* layout: dashed rule between sidebar and content */
+  .layout { display: grid; grid-template-columns: 240px 1fr; min-height: calc(100vh - 44px - 61px); }
+  .side { padding: 24px var(--gutter); border-right: 1px dashed var(--line); }
+  .side h2 { margin: 0 0 16px; font-size: 14px; font-weight: 600; }
+  .side button {
+    width: 100%; display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 0; border: 0; background: none; cursor: pointer; text-align: left;
+    color: var(--muted); transition: color 120ms;
+  }
+  .side button:hover { color: var(--text); }
+  .side button[aria-current="true"] { color: var(--text); font-weight: 600; }
+  .side .n { font: 400 11px/16px 'JetBrains Mono', ui-monospace, monospace; color: var(--faint); font-variant-numeric: tabular-nums; }
+
+  .grid { padding: 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; align-content: start; }
+  .card {
+    border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden;
+    transition: border-color 140ms, box-shadow 140ms;
+  }
+  .card:hover { border-color: color-mix(in srgb, var(--text) 18%, var(--line)); box-shadow: 0 6px 24px -12px rgb(0 0 0 / .18); }
+  .preview {
+    height: 200px; display: grid; place-items: center; padding: 16px;
+    background:
+      conic-gradient(#0000 25%, color-mix(in srgb, var(--text) 3%, transparent) 0 50%, #0000 0 75%, color-mix(in srgb, var(--text) 3%, transparent) 0) 0 0 / 16px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .preview svg { width: 100%; height: 100%; }
+  .caption { padding: 12px 16px 14px; }
+  .title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #e9c84a; }
+  .dot.ok { background: #4cae6d; }
+  .desc { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 18px; }
+
+  @media (max-width: 720px) {
+    .layout { grid-template-columns: 1fr; }
+    .side { border-right: 0; border-bottom: 1px dashed var(--line); }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <button class="icon-btn" aria-label="Toggle sidebar">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6 3v10"/></svg>
+  </button>
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a href="#">Dashboard</a>
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m6 3 5 5-5 5"/></svg>
+    <span class="current" aria-current="page">Library</span>
+  </nav>
+  <button class="icon-btn" aria-label="Ask assistant">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M7 2l1.2 3.3L11.5 6.5 8.2 7.7 7 11 5.8 7.7 2.5 6.5l3.3-1.2zM12 9l.7 1.8 1.8.7-1.8.7L12 14l-.7-1.8-1.8-.7 1.8-.7z"/></svg>
+  </button>
+</header>
+
+<div class="toolbar">
+  <label class="search">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+    <input id="q" type="search" placeholder="Search panels" aria-label="Search panels">
+  </label>
+  <div class="field">Sort
+    <div class="seg" role="group" aria-label="Sort">
+      <button aria-pressed="true" data-sort="catalog">Catalog</button>
+      <button aria-pressed="false" data-sort="name">Name</button>
+    </div>
+  </div>
+  <span class="count" id="count">31 panels</span>
+</div>
+
+<div class="layout">
+  <aside class="side">
+    <h2>Categories</h2>
+    <div id="cats"></div>
+  </aside>
+  <main class="grid" id="grid"></main>
+</div>
+
+<script>
+  const charts = {
+    bars: '<svg viewBox="0 0 280 120"><g fill="#2f6fed" opacity=".85"><rect x="20" y="60" width="26" height="50" rx="3"/><rect x="62" y="35" width="26" height="75" rx="3"/><rect x="104" y="50" width="26" height="60" rx="3"/><rect x="146" y="20" width="26" height="90" rx="3"/><rect x="188" y="42" width="26" height="68" rx="3"/><rect x="230" y="28" width="26" height="82" rx="3"/></g></svg>',
+    line: '<svg viewBox="0 0 280 120"><path d="M10 95 C50 80 70 30 110 50 S180 100 210 40 S260 30 270 25" fill="none" stroke="#2f6fed" stroke-width="2.5"/><path d="M10 95 C50 80 70 30 110 50 S180 100 210 40 S260 30 270 25 V115 H10Z" fill="#2f6fed" opacity=".1"/></svg>',
+    donut: '<svg viewBox="0 0 280 120"><g fill="none" stroke-width="18"><circle cx="140" cy="60" r="38" stroke="#e7e7e4"/><circle cx="140" cy="60" r="38" stroke="#2f6fed" stroke-dasharray="110 240" transform="rotate(-90 140 60)"/><circle cx="140" cy="60" r="38" stroke="#4cae6d" stroke-dasharray="50 240" stroke-dashoffset="-112" transform="rotate(-90 140 60)"/></g></svg>',
+    table: '<svg viewBox="0 0 280 120"><g fill="#a1a1aa" opacity=".45"><rect x="20" y="16" width="240" height="10" rx="3"/><rect x="20" y="40" width="240" height="8" rx="3" opacity=".6"/><rect x="20" y="58" width="240" height="8" rx="3" opacity=".6"/><rect x="20" y="76" width="240" height="8" rx="3" opacity=".6"/><rect x="20" y="94" width="160" height="8" rx="3" opacity=".6"/></g></svg>'
+  };
+  const kinds = Object.keys(charts);
+  const names = {
+    Revenue: ['Revenue by month','Revenue by outlet','Year on year revenue','Gross margin trend','Average order value','Top selling lines','Revenue split','Weekly takings','Discount impact'],
+    Inventory: ['Stock on hand','Stock cover in weeks','Low stock outlets','Stock movement','Dead stock','Delivery schedule','Batch timeline','Waste by outlet','Reorder points','Stock value','Transfer queue','Shrinkage','Supplier lead time','Count variance','Fastest movers','Stock by category'],
+    Customer: ['Active customers','Repeat rate','Basket size','New versus returning','Loyalty tiers','Footfall by hour']
+  };
+  const descs = ['Compare the last twelve months at a glance.','Break the total down by outlet and range.','Spot drift early with a rolling average.','Hover any point to read the exact value.'];
+  const items = Object.entries(names).flatMap(([cat, list]) => list.map((t, i) => ({
+    cat, t, kind: kinds[(i + cat.length) % 4], desc: descs[(i + cat.length) % 4], ok: i % 3 !== 0
+  })));
+
+  let cat = 'All', sort = 'catalog', q = '';
+  const $ = s => document.querySelector(s);
+
+  function render() {
+    let list = items.filter(x => (cat === 'All' || x.cat === cat) && x.t.toLowerCase().includes(q));
+    if (sort === 'name') list = [...list].sort((a, b) => a.t.localeCompare(b.t));
+    $('#count').textContent = list.length + (list.length === 1 ? ' panel' : ' panels');
+    $('#grid').innerHTML = list.map(x => `
+      <article class="card">
+        <div class="preview">${charts[x.kind]}</div>
+        <div class="caption">
+          <div class="title">${x.t}<span class="dot ${x.ok ? 'ok' : ''}" title="${x.ok ? 'Ready' : 'Draft'}"></span></div>
+          <p class="desc">${x.desc}</p>
+        </div>
+      </article>`).join('') || '<p class="desc">No panels match.</p>';
+    const cats = ['All', ...Object.keys(names)];
+    $('#cats').innerHTML = cats.map(c => {
+      const n = c === 'All' ? items.length : items.filter(x => x.cat === c).length;
+      return `<button data-cat="${c}" aria-current="${c === cat}">${c}<span class="n">${n}</span></button>`;
+    }).join('');
+  }
+  document.addEventListener('click', e => {
+    const c = e.target.closest('[data-cat]'); if (c) { cat = c.dataset.cat; render(); }
+    const s = e.target.closest('[data-sort]');
+    if (s) { sort = s.dataset.sort; document.querySelectorAll('[data-sort]').forEach(b => b.setAttribute('aria-pressed', b === s)); render(); }
+  });
+  $('#q').addEventListener('input', e => { q = e.target.value.toLowerCase(); render(); });
+  render();
+</script>
+</body>
+</html>

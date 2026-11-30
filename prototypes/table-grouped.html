@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grouped table panel</title>
+<style>
+:root {
+  --bg: #f6f6f5; --surface: #fff; --text: #18181b; --line: #e7e7e4; --soft: color-mix(in srgb, var(--line) 70%, transparent);
+  --accent: #4a6a9c; --muted: #52525b; --faint: #8a8a93; --tint: color-mix(in srgb, var(--accent) 10%, transparent);
+  --hover: #f7f7f6; --bar: #f1f1ef; --chip: #e9e9e6;
+  --red: #be123c; --amber: #b45309; --green: #047857; --slate: #475569;
+  --out: cubic-bezier(.23, 1, .32, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111113; --surface: #18181b; --text: #fafafa; --muted: #a1a1aa; --faint: #71717a; --line: #27272a; --hover: #1f1f23; --bar: #232327; --chip: #2e2e33;
+    --red: #fb7185; --amber: #fbbf24; --green: #34d399; --slate: #cbd5e1; }
+}
+*, ::before, ::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 14px/20px Inter, system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg { flex: none; display: block; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.page { max-width: 1100px; margin: 0 auto; padding: 24px 24px 48px; }
+.tile { container-type: inline-size; height: 640px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); display: flex; flex-direction: column; overflow: hidden; }
+.th { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 16px 0; }
+.th h2 { flex: 1; margin: 0; font-size: 14px; font-weight: 500; }
+.th .ib { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; color: var(--accent); background: var(--tint); }
+
+/* toolbar: group by, sort, search */
+.tools { display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px; flex-wrap: wrap; }
+.lab { font-size: 13px; color: var(--muted); }
+.seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--hover); box-shadow: inset 0 0 0 1px var(--soft); }
+.seg button { all: unset; box-sizing: border-box; height: 26px; padding: 0 10px; border-radius: 7px; font-size: 13px; color: var(--muted); cursor: pointer; white-space: nowrap; transition: background 150ms, color 150ms; }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--soft); }
+@media (hover: hover) { .seg button:hover { color: var(--text); } }
+.sel, .q { height: 28px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 13px; padding: 0 8px; }
+.q { width: 190px; max-width: 100%; margin-left: auto; padding: 0 10px; } .q::placeholder { color: var(--faint); }
+
+/* the list: group bars and rows, no header row, no lines between rows */
+.list { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 8px; }
+.gb { all: unset; box-sizing: border-box; position: sticky; top: 0; z-index: 2; width: 100%; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 8px; background: var(--bar); cursor: pointer; font-size: 13px; }
+.gb:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.gb + .row, .grp + .grp { margin-top: 0; }
+.grp { margin-bottom: 2px; }
+.gb .chev { color: var(--faint); transition: transform 150ms var(--out); }
+.grp[data-closed] .gb .chev { transform: rotate(-90deg); }
+.gb .nm { font-weight: 500; color: var(--muted); }
+.gb .ct { color: var(--muted); font-variant-numeric: tabular-nums; }
+.gb .tot { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.grp[data-closed] .row { display: none; }
+
+.row { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 20px 72px minmax(0, 1fr) 110px 170px 120px; gap: 12px; align-items: center; height: 38px; padding: 0 12px 0 16px; border-radius: 8px; font-size: 14px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.row[aria-pressed="true"] { background: var(--tint); }
+@media (hover: hover) { .row:hover:not([aria-pressed="true"]) { background: var(--hover); } }
+.row .code { color: var(--muted); } .row .city { color: var(--muted); }
+.row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .who { display: flex; align-items: center; gap: 8px; min-width: 0; } .row .who span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .rev { text-align: right; } .row .none { color: var(--faint); }
+.av { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--chip); font-size: 10px; font-weight: 500; color: var(--muted); }
+.ic { color: var(--faint); }
+.s-Active { color: var(--green); } .s-Inactive { color: var(--red); } .s-Closed { color: var(--slate); } .s-Prospect { color: var(--amber); }
+
+.empty { padding: 56px 16px; text-align: center; color: var(--muted); font-size: 13px; }
+.empty button { margin-top: 12px; height: 28px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); cursor: pointer; }
+.foot { flex: none; padding: 8px 16px; font-size: 12px; line-height: 20px; color: var(--muted); }
+
+/* a narrow tile drops the least important columns first */
+@container (max-width: 700px) { .row { grid-template-columns: 20px 72px minmax(0, 1fr) 170px 110px; } .row .city { display: none; } }
+@container (max-width: 520px) { .row { grid-template-columns: 20px minmax(0, 1fr) 110px; } .row .code, .row .who { display: none; } .q { margin-left: 0; width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .gb .chev, .seg button { transition: none; } }
+</style>
+</head>
+<body>
+<div class="page"><section class="tile" aria-label="Outlet coverage">
+  <header class="th"><h2>Outlet coverage</h2><span class="ib" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg></span></header>
+  <div class="tools" role="toolbar" aria-label="Table options">
+    <span class="lab" id="gl">Group by</span>
+    <div class="seg" role="group" aria-labelledby="gl" id="group"></div>
+    <label class="sr" for="sort">Sort by</label>
+    <select class="sel" id="sort"><option value="revenue-d">Revenue, high to low</option><option value="revenue-a">Revenue, low to high</option><option value="name">Outlet name</option><option value="code">Code</option></select>
+    <input class="q" id="q" type="search" placeholder="Search outlets" aria-label="Search outlets" autocomplete="off">
+  </div>
+  <div class="list" id="list" role="list"></div>
+  <div class="foot" id="foot" aria-live="polite"></div>
+</section></div>
+<script>
+const rnd = (a => () => (a = (a + 0x6D2B79F5) | 0, (Math.imul(a ^ a >>> 15, 1 | a) + 0 >>> 0) / 4294967296))(7);
+const places = [["Jakarta", "DKI Jakarta"], ["Bandung", "West Java"], ["Surabaya", "East Java"], ["Malang", "East Java"], ["Medan", "North Sumatra"], ["Makassar", "South Sulawesi"], ["Denpasar", "Bali"], ["Semarang", "Central Java"], ["Palembang", "South Sumatra"], ["Yogyakarta", "DI Yogyakarta"]];
+const brands = ["Toko Sinar", "Warung Maju", "Mitra Jaya", "Berkah Mart", "Sumber Rezeki", "Cahaya Baru", "Harapan", "Sejahtera", "Makmur", "Lancar"];
+const STATUS = ["Active", "Inactive", "Closed", "Prospect"];
+const DATA = Array.from({ length: 48 }, (_, i) => {
+  const [city, province] = places[Math.floor(rnd() * places.length)], r = rnd();
+  const status = r < .6 ? "Active" : r < .8 ? "Inactive" : r < .9 ? "Closed" : "Prospect";
+  const revenue = status === "Active" ? 40e6 + rnd() * 460e6 : status === "Inactive" ? 5e6 + rnd() * 60e6 : status === "Closed" ? 2e6 + rnd() * 20e6 : 0;
+  // a prospect has no territory yet
+  return { code: "OUT-" + (1001 + i), name: brands[i % 10] + " " + city, status, city, province: status === "Prospect" && rnd() < .6 ? "" : province, revenue: Math.round(revenue) };
+});
+const fmt = n => n.toLocaleString("en-US");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const sum = l => l.reduce((a, o) => a + o.revenue, 0);
+const svg = (p, s = 16) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+// status as a ring with a different inner mark, so it never depends on colour alone
+const ST = {
+  Active: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.3 2.3 4.7-4.9"/>',
+  Inactive: '<circle cx="12" cy="12" r="8.5" stroke-dasharray="3 3"/>',
+  Closed: '<circle cx="12" cy="12" r="8.5"/><path d="m9 9 6 6M15 9l-6 6"/>',
+  Prospect: '<circle cx="12" cy="12" r="8.5"/><path d="M12 8v4l2.5 1.5"/>',
+};
+const stIcon = s => `<span class="s-${s}">${svg(ST[s].replace(/^/, ""), 16).replace('class="ic"', 'class=""')}</span>`;
+const SHOP = '<path d="M4 9.5 5.5 5h13L20 9.5M4 9.5V19h16V9.5M4 9.5h16M9.5 19v-5h5v5"/>';
+const PERSON = '<circle cx="12" cy="9" r="3.5"/><path d="M5.5 19.5c.8-3.2 3.3-4.8 6.5-4.8s5.7 1.6 6.5 4.8"/>';
+const CHEV = '<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const initials = p => p.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase();
+
+const st = { by: "Status", sort: "revenue-d", q: "", closed: new Set(), sel: null };
+const sorters = { "revenue-d": (a, b) => b.revenue - a.revenue, "revenue-a": (a, b) => a.revenue - b.revenue, name: (a, b) => a.name.localeCompare(b.name), code: (a, b) => a.code.localeCompare(b.code) };
+const who = o => o.province ? `<span class="who"><span class="av" aria-hidden="true">${initials(o.province)}</span><span>${o.province}</span></span>` : `<span class="who none">${svg(PERSON, 20)}<span>Unassigned</span></span>`;
+const row = o => `<button class="row" role="listitem" data-nav data-code="${o.code}" aria-pressed="${st.sel === o.code}">${svg(SHOP)}<span class="code">${o.code}</span><span class="nm">${esc(o.name)}</span><span class="city">${o.city}</span>${who(o)}<span class="rev ${o.revenue ? "" : "none"}">${o.revenue ? fmt(o.revenue) : "No sales yet"}</span></button>`;
+
+function groups(l) {
+  if (st.by === "None") return [{ key: "", l }];
+  if (st.by === "Status") return STATUS.map(k => ({ key: k, l: l.filter(o => o.status === k) })).filter(g => g.l.length);
+  const m = Map.groupBy(l, o => o.province || "Unassigned");
+  return [...m].map(([key, l]) => ({ key, l })).sort((a, b) => sum(b.l) - sum(a.l));
+}
+function draw() {
+  const q = st.q.trim().toLowerCase();
+  const l = DATA.filter(o => !q || (o.name + o.code + o.province + o.city + o.status).toLowerCase().includes(q)).sort(sorters[st.sort]);
+  const gs = groups(l);
+  document.getElementById("list").innerHTML = l.length ? gs.map(g => {
+    if (!g.key) return g.l.map(row).join("");
+    const lead = st.by === "Status" ? stIcon(g.key) : g.key === "Unassigned" ? svg(PERSON, 20) : `<span class="av" aria-hidden="true">${initials(g.key)}</span>`;
+    const shut = st.closed.has(st.by + g.key);
+    return `<div class="grp" role="group" aria-label="${g.key}" ${shut ? "data-closed" : ""}><button class="gb" data-nav data-g="${g.key}" aria-expanded="${!shut}">${CHEV}${lead}<span class="nm">${g.key}</span><span class="ct">${g.l.length}</span><span class="tot">${fmt(sum(g.l))}</span></button>${g.l.map(row).join("")}</div>`;
+  }).join("") : `<div class="empty"><p>No outlets match.</p><button type="button" id="clear">Clear search</button></div>`;
+  document.getElementById("foot").textContent = `${l.length} of ${DATA.length} outlets · ${fmt(sum(l))} IDR`;
+  document.getElementById("clear")?.addEventListener("click", () => { st.q = ""; document.getElementById("q").value = ""; draw(); document.getElementById("q").focus(); });
+}
+const seg = document.getElementById("group");
+seg.innerHTML = ["Status", "Province", "None"].map(b => `<button type="button" data-by="${b}" aria-pressed="${b === st.by}">${b}</button>`).join("");
+seg.onclick = e => { const b = e.target.closest("[data-by]"); if (!b) return; st.by = b.dataset.by; seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); draw(); };
+document.getElementById("sort").onchange = e => { st.sort = e.target.value; draw(); };
+document.getElementById("q").oninput = e => { st.q = e.target.value; draw(); };
+const list = document.getElementById("list");
+// keep the place after a redraw: find the same group or row again
+const refocus = sel => list.querySelector(sel)?.focus();
+list.onclick = e => {
+  const g = e.target.closest("[data-g]"), r = e.target.closest("[data-code]");
+  if (g) { const k = st.by + g.dataset.g; st.closed.has(k) ? st.closed.delete(k) : st.closed.add(k); draw(); refocus(`[data-g="${g.dataset.g}"]`); }
+  else if (r) { st.sel = st.sel === r.dataset.code ? null : r.dataset.code; draw(); refocus(`[data-code="${r.dataset.code}"]`); }
+};
+// arrow keys walk the visible groups and rows
+list.onkeydown = e => {
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
+  const nav = [...list.querySelectorAll("[data-nav]")].filter(x => x.offsetParent), i = nav.indexOf(document.activeElement);
+  if (i < 0) return;
+  e.preventDefault();
+  nav[e.key === "Home" ? 0 : e.key === "End" ? nav.length - 1 : Math.max(0, Math.min(nav.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))].focus();
+};
+draw();
+</script>
+</body>
+</html>

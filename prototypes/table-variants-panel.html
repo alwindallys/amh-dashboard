@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel table variants</title>
+<style>
+:root {
+  --bg: #f6f6f5; --surface: #fff; --text: #18181b; --line: #e7e7e4; --soft: color-mix(in srgb, var(--line) 70%, transparent);
+  --accent: #4a6a9c; --muted: #52525b; --faint: #8a8a93; --tint: color-mix(in srgb, var(--accent) 10%, transparent);
+  --hover: #f7f7f6; --sunk: #fafaf9; --track: #ececea;
+  --red: #be123c; --amber: #b45309; --green: #047857; --slate: #334155;
+  --out: cubic-bezier(.23, 1, .32, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111113; --surface: #18181b; --text: #fafafa; --muted: #a1a1aa; --faint: #71717a; --line: #27272a; --hover: #1f1f23; --sunk: #1c1c20; --track: #2a2a2e;
+    --red: #fb7185; --amber: #fbbf24; --green: #34d399; --slate: #cbd5e1; }
+}
+*, ::before, ::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 14px/20px Inter, system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg { flex: none; }
+
+/* the page and tile around the panel, as in the app */
+.page { max-width: 1100px; margin: 0 auto; padding: 24px 24px 96px; }
+.tile { container-type: inline-size; height: 600px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); display: flex; flex-direction: column; overflow: hidden; }
+.th { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 16px 0; }
+.th h2 { flex: 1; margin: 0; font-size: 14px; font-weight: 500; }
+.th .ib { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); }
+.th .ib.on { color: var(--accent); background: var(--tint); }
+.bar { display: flex; align-items: center; gap: 8px; padding: 8px 16px 0; flex-wrap: wrap; }
+.bar .grow { flex: 1; }
+
+/* the panel table today: 13px, sticky muted header, hairline rows, numbers right */
+.tw { flex: 1; min-height: 0; overflow: auto; margin-top: 8px; padding: 0 6px; }
+.tw table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.tw th { position: sticky; top: 0; z-index: 2; background: var(--surface); text-align: left; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.tw th, .tw td { padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.tw .n { text-align: right; }
+@media (hover: hover) { .tw tbody tr:hover td { background: var(--hover); } }
+.foot { flex: none; padding: 8px 16px; font-size: 12px; line-height: 20px; color: var(--muted); }
+
+/* statuses are words in the text colours, never dots */
+.s-Active { color: var(--green); } .s-Inactive { color: var(--red); } .s-Closed { color: var(--slate); } .s-Prospect { color: var(--amber); }
+.m { color: var(--muted); } .f { color: var(--faint); }
+.nm { font-weight: 500; }
+
+.sh { all: unset; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; border-radius: 4px; }
+.sh:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.n .sh { flex-direction: row-reverse; }
+.sh svg { opacity: 0; transition: opacity 150ms, transform 150ms var(--out); }
+[aria-sort] .sh { color: var(--text); } [aria-sort] .sh svg { opacity: 1; }
+[aria-sort="ascending"] .sh svg { transform: rotate(180deg); }
+@media (hover: hover) { .sh:hover { color: var(--text); } .sh:hover svg { opacity: .4; } [aria-sort] .sh:hover svg { opacity: 1; } }
+
+/* segmented toggle */
+.seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--hover); box-shadow: inset 0 0 0 1px var(--soft); max-width: 100%; overflow-x: auto; }
+.seg button { all: unset; box-sizing: border-box; height: 26px; padding: 0 10px; border-radius: 7px; font-size: 13px; color: var(--muted); cursor: pointer; white-space: nowrap; transition: background 150ms, color 150ms; }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--soft); }
+.seg .c { margin-left: 6px; color: var(--faint); font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .seg button:hover { color: var(--text); } }
+
+.q { height: 28px; width: 200px; max-width: 100%; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 13px; }
+.q::placeholder { color: var(--faint); }
+
+/* 3 grouped */
+.tw .gr td { background: var(--sunk); padding: 0; }
+.gh { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; font-size: 13px; }
+.gh:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.gh svg { color: var(--faint); transition: transform 150ms var(--out); }
+.gr[data-open] .gh svg { transform: rotate(90deg); }
+.gh .nm { flex: 1; } .gh .t { font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .gh:hover { background: var(--hover); } }
+
+/* 4 share bars */
+.bw { width: 120px; } .bt { height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; } .bt i { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
+
+/* 5 two lines */
+.tl td { vertical-align: top; padding-top: 10px; padding-bottom: 10px; }
+.tl .sub { font-size: 12px; color: var(--faint); margin-top: 2px; }
+.tl .st { display: inline-block; padding: 0 8px; border-radius: 6px; font-size: 12px; line-height: 20px; background: var(--hover); box-shadow: inset 0 0 0 1px var(--soft); }
+@container (max-width: 620px) { .tl .loc, .tl th.loc { display: none; } }
+
+.empty { padding: 48px 16px; text-align: center; color: var(--muted); font-size: 13px; }
+
+/* picker: harness chrome, verbatim from the prototype skill */
+.proto-picker { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(10, 10, 10, 0.82); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 8px 24px rgba(0, 0, 0, 0.24), 0 2px 6px rgba(0, 0, 0, 0.12); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; line-height: 1; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; max-width: calc(100vw - 16px); overflow-x: auto; }
+.proto-picker-highlight { position: absolute; top: 4px; left: 0; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); will-change: transform; }
+.proto-picker[data-ready] .proto-picker-highlight { transition: transform 250ms cubic-bezier(0.23, 1, 0.32, 1), width 250ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (prefers-reduced-motion: reduce) { .proto-picker[data-ready] .proto-picker-highlight { transition: none; } }
+.proto-picker-item { position: relative; display: flex; align-items: center; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: rgba(255, 255, 255, 0.55); font: inherit; cursor: pointer; transition: color 150ms ease-out; white-space: nowrap; }
+.proto-picker-item:hover { color: rgba(255, 255, 255, 0.85); }
+.proto-picker-item:active { transform: scale(0.97); }
+.proto-picker-item:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.4); outline-offset: 2px; }
+.proto-picker-item[data-active] { color: #fff; }
+</style>
+</head>
+<body>
+<div class="page"><section class="tile" id="stage" aria-label="Outlet coverage"></section></div>
+<nav class="proto-picker" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Sortable</button>
+  <button class="proto-picker-item">Status tabs</button>
+  <button class="proto-picker-item">By province</button>
+  <button class="proto-picker-item">Share bars</button>
+  <button class="proto-picker-item">Two lines</button>
+</nav>
+<script>
+// demo outlets, same columns as the panel table: code, outlet, status, city, province, revenue (IDR)
+const rnd = (a => () => (a = (a + 0x6D2B79F5) | 0, (Math.imul(a ^ a >>> 15, 1 | a) + 0 >>> 0) / 4294967296))(7);
+const places = [["Jakarta", "DKI Jakarta"], ["Bandung", "West Java"], ["Surabaya", "East Java"], ["Malang", "East Java"], ["Medan", "North Sumatra"], ["Makassar", "South Sulawesi"], ["Denpasar", "Bali"], ["Semarang", "Central Java"], ["Palembang", "South Sumatra"], ["Yogyakarta", "DI Yogyakarta"]];
+const brands = ["Toko Sinar", "Warung Maju", "Mitra Jaya", "Berkah Mart", "Sumber Rezeki", "Cahaya Baru", "Harapan", "Sejahtera", "Makmur", "Lancar"];
+const STATUS = ["Active", "Inactive", "Closed", "Prospect"];
+const DATA = Array.from({ length: 48 }, (_, i) => {
+  const [city, province] = places[Math.floor(rnd() * places.length)], r = rnd();
+  const status = r < .6 ? "Active" : r < .8 ? "Inactive" : r < .9 ? "Closed" : "Prospect";
+  const revenue = status === "Active" ? 40e6 + rnd() * 460e6 : status === "Inactive" ? 5e6 + rnd() * 60e6 : status === "Closed" ? 2e6 + rnd() * 20e6 : 0;
+  return { code: "OUT-" + (1001 + i), name: brands[i % 10] + " " + city, status, city, province, revenue: Math.round(revenue) };
+});
+const fmt = n => n.toLocaleString("en-US");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const sum = l => l.reduce((a, o) => a + o.revenue, 0);
+const CH = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const RT = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+const TBL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>';
+const head = (extra = "") => `<header class="th"><h2>Outlet coverage</h2>${extra}<span class="ib on" aria-hidden="true">${TBL}</span></header>`;
+const COLS = [["code", "Code"], ["name", "Outlet"], ["status", "Status"], ["city", "City"], ["province", "Province"], ["revenue", "Revenue (IDR)", 1]];
+const sorted = (l, s) => s.key ? [...l].sort((a, b) => (typeof a[s.key] === "number" ? a[s.key] - b[s.key] : a[s.key].localeCompare(b[s.key])) * s.dir) : l;
+const th = (cols, s, sortable = true) => cols.map(([k, t, n]) => `<th class="${n ? "n" : ""}" ${s.key === k ? `aria-sort="${s.dir > 0 ? "ascending" : "descending"}"` : ""}>${sortable ? `<button class="sh" data-sort="${k}">${t}${CH}</button>` : t}</th>`).join("");
+const tr = o => `<tr><td class="m">${o.code}</td><td class="nm">${esc(o.name)}</td><td class="s-${o.status}">${o.status}</td><td>${o.city}</td><td class="m">${o.province}</td><td class="n">${fmt(o.revenue)}</td></tr>`;
+// click a header: ascending, then descending, then back to the original order
+const nextSort = (s, k) => s.key !== k ? { key: k, dir: 1 } : s.dir === 1 ? { key: k, dir: -1 } : { key: "", dir: 1 };
+
+const variants = [
+  // 1 Sortable: the table we have, with sortable headers and a total
+  { init(el) {
+    let s = { key: "", dir: 1 };
+    const draw = () => { el.innerHTML = head() + `<div class="tw"><table><thead><tr>${th(COLS, s)}</tr></thead><tbody>${sorted(DATA, s).map(tr).join("")}</tbody></table></div><div class="foot">${DATA.length} outlets · ${fmt(sum(DATA))} IDR</div>`; };
+    el.onclick = e => { const b = e.target.closest("[data-sort]"); if (b) { s = nextSort(s, b.dataset.sort); draw(); el.querySelector(`[data-sort="${b.dataset.sort}"]`)?.focus(); } };
+    draw();
+  } },
+  // 2 Status tabs: the same table, filtered by the four statuses
+  { init(el) {
+    let tab = "All", s = { key: "", dir: 1 };
+    const count = t => t === "All" ? DATA.length : DATA.filter(o => o.status === t).length;
+    const draw = () => {
+      const l = sorted(DATA.filter(o => tab === "All" || o.status === tab), s);
+      el.innerHTML = head() + `<div class="bar"><div class="seg" role="group" aria-label="Status">${["All", ...STATUS].map(t => `<button aria-pressed="${t === tab}" data-tab="${t}">${t}<span class="c">${count(t)}</span></button>`).join("")}</div></div>`
+        + `<div class="tw"><table><thead><tr>${th(COLS, s)}</tr></thead><tbody>${l.map(tr).join("")}</tbody></table></div><div class="foot">${l.length} outlets · ${fmt(sum(l))} IDR</div>`;
+    };
+    el.onclick = e => { const t = e.target.closest("[data-tab]"), b = e.target.closest("[data-sort]"); if (t) { tab = t.dataset.tab; draw(); el.querySelector(`[data-tab="${tab}"]`).focus(); } else if (b) { s = nextSort(s, b.dataset.sort); draw(); el.querySelector(`[data-sort="${b.dataset.sort}"]`)?.focus(); } };
+    draw();
+  } },
+  // 3 By province: collapsible group rows with an outlet count and a subtotal
+  { init(el) {
+    const groups = [...Map.groupBy(DATA, o => o.province)].map(([p, l]) => ({ p, l, t: sum(l) })).sort((a, b) => b.t - a.t);
+    const open = new Set([groups[0].p]);
+    const cols = COLS.filter(c => c[0] !== "province");
+    const draw = () => {
+      el.innerHTML = head() + `<div class="tw"><table><thead><tr>${th(cols, {}, false)}</tr></thead><tbody>${groups.map(g => {
+        const o = open.has(g.p);
+        return `<tr class="gr" ${o ? "data-open" : ""}><td colspan="${cols.length}"><button class="gh" data-g="${esc(g.p)}" aria-expanded="${o}">${RT}<span class="nm">${g.p}</span><span class="m">${g.l.length} outlets</span><span class="t">${fmt(g.t)}</span></button></td></tr>`
+          + (o ? g.l.map(x => `<tr><td class="m">${x.code}</td><td class="nm">${esc(x.name)}</td><td class="s-${x.status}">${x.status}</td><td>${x.city}</td><td class="n">${fmt(x.revenue)}</td></tr>`).join("") : "");
+      }).join("")}</tbody></table></div><div class="foot">${groups.length} provinces · ${DATA.length} outlets · ${fmt(sum(DATA))} IDR</div>`;
+    };
+    el.onclick = e => { const g = e.target.closest("[data-g]"); if (g) { const p = g.dataset.g; open.has(p) ? open.delete(p) : open.add(p); draw(); el.querySelector(`[data-g="${p}"]`).focus(); } };
+    draw();
+  } },
+  // 4 Share bars: revenue next to a bar scaled to the largest outlet, biggest first
+  { init(el) {
+    let s = { key: "revenue", dir: -1 };
+    const max = Math.max(...DATA.map(o => o.revenue));
+    const cols = [...COLS.slice(0, 5), COLS[5], ["share", "Share"]];
+    const row = o => tr(o).replace(/<\/tr>$/, `<td class="bw" aria-hidden="true"><div class="bt"><i style="width:${(o.revenue / max * 100).toFixed(1)}%"></i></div></td></tr>`);
+    const draw = () => { el.innerHTML = head() + `<div class="tw"><table><thead><tr>${th(cols.slice(0, 6), s)}<th>Share</th></tr></thead><tbody>${sorted(DATA, s).map(row).join("")}</tbody></table></div><div class="foot">${DATA.length} outlets · ${fmt(sum(DATA))} IDR · bars compare with the largest outlet</div>`; };
+    el.onclick = e => { const b = e.target.closest("[data-sort]"); if (b) { s = nextSort(s, b.dataset.sort); draw(); el.querySelector(`[data-sort="${b.dataset.sort}"]`)?.focus(); } };
+    draw();
+  } },
+  // 5 Two lines: name over code, status as a chip, location column drops when the panel is narrow, with search
+  { init(el) {
+    let q = "";
+    const row = o => `<tr><td><div class="nm">${esc(o.name)}</div><div class="sub">${o.code}</div></td><td><span class="st s-${o.status}">${o.status}</span></td><td class="loc">${o.city}<div class="sub">${o.province}</div></td><td class="n">${fmt(o.revenue)}</td></tr>`;
+    const body = () => {
+      const l = DATA.filter(o => (o.name + o.code + o.province + o.status).toLowerCase().includes(q.toLowerCase()));
+      el.querySelector("tbody").innerHTML = l.length ? l.map(row).join("") : "";
+      el.querySelector(".empty").hidden = !!l.length;
+      el.querySelector(".foot").textContent = `${l.length} of ${DATA.length} outlets · ${fmt(sum(l))} IDR`;
+    };
+    el.innerHTML = head() + `<div class="bar"><input class="q" type="search" placeholder="Search outlets" aria-label="Search outlets"></div>`
+      + `<div class="tw tl"><table><thead><tr><th>Outlet</th><th>Status</th><th class="loc">Location</th><th class="n">Revenue (IDR)</th></tr></thead><tbody></tbody></table><div class="empty" hidden>No outlet matches that search.</div></div><div class="foot"></div>`;
+    el.querySelector(".q").oninput = e => { q = e.target.value; body(); };
+    body();
+  } },
+];
+
+// picker wiring, verbatim from the prototype skill (static: no replay button)
+const stage = document.getElementById("stage");
+const picker = document.querySelector(".proto-picker");
+const highlight = picker.querySelector(".proto-picker-highlight");
+const items = [...picker.querySelectorAll(".proto-picker-item")];
+let current = 0;
+function moveHighlight() { const el = items[current]; highlight.style.width = el.offsetWidth + "px"; highlight.style.transform = `translateX(${el.offsetLeft}px)`; }
+function mount(i) { stage.innerHTML = ""; stage.onclick = null; requestAnimationFrame(() => variants[i].init(stage)); }
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  current = i;
+  items.forEach((el, j) => { el.toggleAttribute("data-active", j === i); j === i ? el.setAttribute("aria-current", "true") : el.removeAttribute("aria-current"); });
+  moveHighlight();
+  const url = new URL(location); url.searchParams.set("v", i + 1); history.replaceState(null, "", url);
+  mount(i);
+  items[i].scrollIntoView({ inline: "nearest", block: "nearest" });
+}
+items.forEach((el, i) => el.addEventListener("click", () => setActive(i)));
+window.addEventListener("resize", moveHighlight);
+document.addEventListener("keydown", e => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= variants.length) setActive(num - 1);
+  else if (e.key === "ArrowRight") setActive((current + 1) % variants.length);
+  else if (e.key === "ArrowLeft") setActive((current - 1 + variants.length) % variants.length);
+});
+setActive((parseInt(new URLSearchParams(location.search).get("v"), 10) || 1) - 1);
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute("data-ready", "")));
+</script>
+</body>
+</html>

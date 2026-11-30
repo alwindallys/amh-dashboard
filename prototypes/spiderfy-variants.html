@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spiderfy variants</title>
+<style>
+  /* tokens copied from traceability-mockup.html */
+  :root {
+    --bg: #fff; --surface: #fff; --text: #18181b; --line: #e7e7e4; --accent: #4a6a9c; --ink: #1c2230;
+    --muted: color-mix(in srgb, var(--accent) 35%, var(--text)); --faint: color-mix(in srgb, var(--accent) 75%, var(--text));
+    --tint: color-mix(in srgb, var(--accent) 10%, transparent);
+    --bad: #e5604d; --sea: #eef1f5; --glass: color-mix(in srgb, var(--surface) 86%, transparent);
+    --out: cubic-bezier(.23, 1, .32, 1);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; overflow: hidden; background: var(--sea); color: var(--text); font: 400 14px/20px Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  svg { display: block; }
+
+  /* the scene: land, a route and some quiet neighbours; the cluster sits at the hub */
+  #stage { position: fixed; inset: 0; }
+  .land { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .quiet { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; display: grid; place-items: center; border: 1.5px solid var(--faint); border-radius: 50%; color: var(--muted); background: color-mix(in srgb, var(--surface) 85%, transparent); }
+  .hub { position: absolute; left: 50%; top: 46%; width: 0; height: 0; }
+
+  .ctl { position: fixed; z-index: 5; top: 16px; left: 16px; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--glass); backdrop-filter: blur(6px); }
+  .ctl button { height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: var(--muted); font-size: 13px; }
+  .ctl button:hover { color: var(--text); }
+  .ctl button[aria-pressed="true"] { background: var(--tint); color: var(--text); font-weight: 600; }
+  .cap { position: fixed; z-index: 5; top: 16px; right: 16px; max-width: 320px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--glass); backdrop-filter: blur(6px); font-size: 12px; line-height: 16px; color: var(--muted); }
+  .cap b { color: var(--text); font-weight: 600; }
+  .note { position: fixed; z-index: 5; top: 64px; left: 16px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--glass); font-size: 12px; opacity: 0; transition: opacity 150ms var(--out); }
+  .note.on { opacity: 1; }
+
+  /* places */
+  .it { position: absolute; left: 0; top: 0; transform: translate(var(--x), var(--y)); animation: fan 260ms var(--out) both; animation-delay: calc(var(--i) * 30ms); }
+  .it:hover, .it:focus-within { z-index: 3; }
+  @keyframes fan { from { transform: translate(0, 0); opacity: 0; } }
+  .pin { position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1.5px solid var(--faint); background: var(--surface); color: var(--muted); box-shadow: 0 2px 6px rgba(24,24,27,.14); transition: box-shadow 150ms var(--out); }
+  .pin.br { border-color: var(--ink); color: var(--ink); }
+  .pin:hover, .it.on .pin { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent), 0 2px 6px rgba(24,24,27,.14); border-color: var(--accent); }
+  .lab { position: absolute; top: 0; transform: translateY(-50%); display: flex; flex-direction: column; gap: 1px; padding: 3px 8px; white-space: nowrap; font-size: 12px; line-height: 16px; background: var(--glass); backdrop-filter: blur(6px); border: 1px solid var(--line); border-radius: 8px; pointer-events: none; transition: opacity 150ms var(--out); }
+  .lab.r { left: 24px; } .lab.l { right: 24px; align-items: flex-end; }
+  .lab b { font-weight: 600; }
+  .m { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); }
+  .m span { display: inline-flex; gap: 3px; align-items: center; }
+  .hide .lab { opacity: 0; } .hide .it:hover .lab, .hide .it:focus-within .lab, .hide .it.on .lab { opacity: 1; }
+
+  .legs { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; animation: fade 200ms var(--out) both; }
+  .legs line { stroke: color-mix(in srgb, var(--ink) 50%, transparent); stroke-width: 1.5; stroke-linecap: round; transition: stroke 150ms var(--out); } .legs.on line { stroke: var(--accent); stroke-width: 2; }
+  @keyframes fade { from { opacity: 0; } }
+  .spot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--ink); border: 1.5px solid var(--surface); box-shadow: 0 0 0 1px var(--faint); transition: box-shadow 150ms var(--out), background 150ms var(--out); }
+  .spot.on { background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
+
+  /* lens */
+  .lens { position: absolute; border-radius: 50%; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(8px); border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(24,24,27,.14), 0 0 0 6px color-mix(in srgb, var(--surface) 50%, transparent); animation: rise 220ms var(--out) both; }
+  .lens .it { animation: none; }
+  .lens .chip { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); padding: 1px 8px; border-radius: 10px; background: var(--tint); color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .ring-zone { position: absolute; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; border: 1.5px dashed var(--accent); }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+
+  /* card */
+  .card { position: absolute; left: 36px; top: -28px; width: 272px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--glass); backdrop-filter: blur(8px); box-shadow: 0 8px 28px rgba(24,24,27,.12); animation: slide 200ms var(--out) both; }
+  .card h3 { margin: 0; padding: 6px 8px 4px; font-size: 12px; font-weight: 500; color: var(--faint); }
+  .row { display: grid; grid-template-columns: 24px 1fr; gap: 8px; align-items: center; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; text-align: left; }
+  .row:hover, .row.on { background: var(--tint); }
+  .row b { display: block; font-weight: 600; font-size: 13px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .ic { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--faint); color: var(--muted); }
+  .row .ic.br { border-color: var(--ink); color: var(--ink); }
+  @keyframes slide { from { opacity: 0; transform: translateX(-6px); } }
+
+  @media (prefers-reduced-motion: reduce) { .it, .legs, .lens, .card { animation: none !important; } }
+
+  /* picker: verbatim from the prototype skill */
+  .proto-picker { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(10, 10, 10, 0.82); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 8px 24px rgba(0, 0, 0, 0.24), 0 2px 6px rgba(0, 0, 0, 0.12); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; line-height: 1; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+  .proto-picker-highlight { position: absolute; top: 4px; left: 0; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); will-change: transform; }
+  .proto-picker[data-ready] .proto-picker-highlight { transition: transform 250ms cubic-bezier(0.23, 1, 0.32, 1), width 250ms cubic-bezier(0.23, 1, 0.32, 1); }
+  @media (prefers-reduced-motion: reduce) { .proto-picker[data-ready] .proto-picker-highlight { transition: none; } }
+  .proto-picker-item { position: relative; display: flex; align-items: center; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: rgba(255, 255, 255, 0.55); font: inherit; cursor: pointer; transition: color 150ms ease-out; }
+  .proto-picker-item:hover { color: rgba(255, 255, 255, 0.85); }
+  .proto-picker-item:active { transform: scale(0.97); }
+  .proto-picker-item:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.4); outline-offset: 2px; }
+  .proto-picker-item[data-active] { color: #fff; }
+  .proto-picker-divider { width: 1px; height: 16px; margin: 0 4px; background: rgba(255, 255, 255, 0.12); }
+  .proto-picker-replay { padding: 0 10px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="ctl" id="scn" role="group" aria-label="Scenario"></div>
+<div class="cap" id="cap"></div>
+<div class="note" id="note" role="status"></div>
+
+<nav class="proto-picker" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Web</button>
+  <button class="proto-picker-item">Spiral</button>
+  <button class="proto-picker-item">Leader lines</button>
+  <button class="proto-picker-item">Lens</button>
+  <button class="proto-picker-item">Card</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
+</nav>
+
+<script>
+// ---- data: each place has a true offset from the cluster centre, in pixels at the deepest zoom
+const SCN = {
+  Medan: [
+    { n: "Medan", k: "br", dx: -3, dy: -4, i: "1,109", o: "270" },
+    { n: "RS Columbia Asia Medan", k: "ot", dx: 3, dy: 4, i: "270" },
+  ],
+  Surabaya: [
+    { n: "Surabaya", k: "br", dx: 0, dy: 0, i: "4,860", o: "1,320" },
+    { n: "RSUD Dr. Soetomo", k: "ot", dx: 7, dy: -9, i: "310" },
+    { n: "RS Premier Surabaya", k: "ot", dx: -8, dy: -5, i: "240" },
+    { n: "RS Husada Utama", k: "ot", dx: 6, dy: 6, i: "180" },
+    { n: "Siloam Hospitals Surabaya", k: "ot", dx: -10, dy: 8, i: "420" },
+    { n: "RS Darmo", k: "ot", dx: 12, dy: 3, i: "150" },
+    { n: "RSAL Dr. Ramelan", k: "ot", dx: -3, dy: 12, i: "200" },
+  ],
+  Bali: [
+    { n: "Bali", k: "br", dx: 0, dy: 0, i: "2,040", o: "610" },
+    { n: "RSUP Prof. Dr. I.G.N.G. Ngoerah", k: "ot", dx: 5, dy: -3, i: "330" },
+    { n: "RS BIMC Kuta", k: "ot", dx: -4, dy: 5, i: "120" },
+  ],
+};
+const param = (k, d) => new URLSearchParams(location.search).get(k) || d;
+let scn = SCN[param("s")] ? param("s") : "Medan";
+const P = () => SCN[scn];
+
+// ---- parts
+const IC = {
+  br: '<path d="M4 21V7l8-4 8 4v14M9 21v-6h6v6M9 10h.01M15 10h.01"/>',
+  ot: '<path d="M12 5v14M5 12h14"/>',
+  in: '<path d="M12 5v14m0 0-5-5m5 5 5-5"/>',
+  out: '<path d="M12 19V5m0 0-5 5m5-5 5 5"/>',
+};
+const ico = (n, s = 14) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+const flow = (p) => `<span class="m">${p.i ? `<span>${ico("in")}${p.i}</span>` : ""}${p.o ? `<span>${ico("out")}${p.o}</span>` : ""}</span>`;
+const lab = (p, side) => `<div class="lab ${side}"><b>${p.n}</b>${flow(p)}</div>`;
+const item = (p, x, y, i, side = x < -1 ? "l" : "r", extra = "") =>
+  `<div class="it" data-i="${i}" style="--x:${x.toFixed(1)}px;--y:${y.toFixed(1)}px;--i:${i}"><button class="pin ${p.k}" data-open="${p.n}" aria-label="${p.n}">${ico(p.k, 14)}</button>${extra}${lab(p, side)}</div>`;
+const spot = (p, i) => `<span class="spot" data-spot="${i}" style="left:${p.dx}px;top:${p.dy}px"></span>`;
+// a dot at each true spot, and a line from it to its pin
+const guides = (p, pts) => p.map((q, i) => `<svg class="legs" data-line="${i}" width="0" height="0"><line x1="${q.dx}" y1="${q.dy}" x2="${pts[i][0].toFixed(1)}" y2="${pts[i][1].toFixed(1)}"/></svg>`).join("") + p.map(spot).join("");
+
+// ---- variants. Each returns the markup for the hub; the scene around it is the same
+const variants = [
+  // 1. Web: what the Trace map does now. A ring around the centre, joined by legs.
+  () => { const p = P(), n = p.length, R = Math.max(44, n * 40 / (2 * Math.PI)), pts = p.map((_, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / n; return [R * Math.cos(a), R * Math.sin(a)]; });
+    return guides(p, pts) + p.map((q, i) => item(q, pts[i][0], pts[i][1], i)).join(""); },
+
+  // 2. Spiral: places on an outward spiral, so a big group stays compact (the Leaflet spiral for many markers).
+  () => { const p = P(); let th = -Math.PI / 2; const pts = p.map((_, i) => { const r = 44 + i * 16; const pt = [r * Math.cos(th), r * Math.sin(th)]; th += 84 / r; return pt; });
+    return guides(p, pts) + p.map((q, i) => item(q, pts[i][0], pts[i][1], i)).join(""); },
+
+  // 3. Leader lines: each place keeps a dot at its true spot and its pin is pushed out in its own direction.
+  () => { const p = P(), n = p.length, R = 64, gap = Math.min(2 * Math.PI / n, 1.05);
+    let a = p.map((q, i) => (q.dx || q.dy ? Math.atan2(q.dy, q.dx) : -Math.PI / 2 + i)), order = a.map((_, i) => i).sort((x, y) => a[x] - a[y]);
+    for (let pass = 0; pass < 40; pass++) for (let j = 0; j < n; j++) { const u = order[j], v = order[(j + 1) % n]; const d = (a[v] - a[u] + 2 * Math.PI) % (2 * Math.PI); if (n > 1 && d < gap) { a[u] -= (gap - d) / 2; a[v] += (gap - d) / 2; } }
+    const pts = p.map((_, i) => [R * Math.cos(a[i]), R * Math.sin(a[i])]);
+    return guides(p, pts) + p.map((q, i) => item(q, pts[i][0], pts[i][1], i)).join(""); },
+
+  // 4. Lens: a magnifier opens beside the spot and shows the places at true relative positions, many times larger.
+  () => { const p = P(), D = p.length > 3 ? 330 : 250, r = D / 2, cx = 130, cy = -120, maxR = Math.max(1, ...p.map((q) => Math.hypot(q.dx, q.dy))), K = (r - 50) / maxR;
+    let pts = p.map((q) => [q.dx * K, q.dy * K]);
+    for (let pass = 0; pass < 60; pass++) { for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) { const dx = pts[j][0] - pts[i][0], dy = pts[j][1] - pts[i][1], d = Math.hypot(dx, dy) || 0.01; if (d < 42) { const s = (42 - d) / 2 / d; pts[i][0] -= dx * s; pts[i][1] -= dy * s; pts[j][0] += dx * s; pts[j][1] += dy * s; } }
+      pts = pts.map(([x, y]) => { const m = Math.hypot(x, y), lim = r - 26; return m > lim ? [x * lim / m, y * lim / m] : [x, y]; }); }
+    const body = p.map((q, i) => item(q, pts[i][0], pts[i][1], i, pts[i][0] < -1 ? "l" : "r")).join("");
+    const ang = Math.atan2(cy, cx), ex = cx - r * Math.cos(ang), ey = cy - r * Math.sin(ang);
+    return `<svg class="legs" width="0" height="0"><line x1="0" y1="0" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}"/></svg><span class="ring-zone"></span>`
+      + `<div class="lens ${p.length > 3 ? "hide" : ""}" style="left:${cx - r}px;top:${cy - r}px;width:${D}px;height:${D}px"><span class="chip">×${Math.round(K)}</span><div style="position:absolute;left:50%;top:50%;width:0;height:0">${body}</div></div>`; },
+
+  // 5. Card: the places become a list beside the spot. Hovering a row lights its dot on the map.
+  () => { const p = P();
+    return `<svg class="legs" width="0" height="0"><line x1="0" y1="0" x2="36" y2="0"/></svg>` + p.map(spot).join("")
+      + `<div class="card"><h3>${scn} · ${p.length} places</h3>${p.map((q, i) => `<button class="row" data-i="${i}" data-open="${q.n}"><span class="ic ${q.k}">${ico(q.k, 12)}</span><span><b>${q.n}</b>${flow(q)}</span></button>`).join("")}</div>`; },
+];
+const CAP = [
+  "<b>Web</b> A ring around the spot. Each place keeps a dot at its true coordinate and a line to its pin.",
+  "<b>Spiral</b> Places on an outward spiral, each tied by a line to a dot at its true coordinate. Stays compact when many share a spot.",
+  "<b>Leader lines</b> A dot marks each true spot and its pin sits out along its own direction.",
+  "<b>Lens</b> A magnifier shows the spot at true relative positions, many times larger. Names appear on hover when there are more than three.",
+  "<b>Card</b> The places become a list beside the spot. Hover a row to see its dot. Scales to many places.",
+];
+
+// ---- scene
+const QUIET = [[18, 30, "ot"], [78, 24, "ot"], [30, 74, "br"], [66, 70, "ot"], [86, 52, "ot"], [12, 58, "ot"]];
+const scene = (i) => `<svg class="land" viewBox="0 0 1400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M-50 330C100 250 260 300 420 230S720 110 900 180 1250 150 1450 190V900H-50Z" fill="#fff" stroke="#d9dde3" stroke-width="1.2"/><line x1="700" y1="368" x2="1230" y2="650" stroke="var(--accent)" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 5"/><line x1="700" y1="368" x2="240" y2="560" stroke="var(--accent)" stroke-opacity=".25" stroke-width="2"/></svg>`
+  + QUIET.map(([x, y, k]) => `<span class="quiet" style="left:${x}%;top:${y}%">${ico(k, 12)}</span>`).join("")
+  + `<div class="hub" id="hub">${variants[i]()}</div>`;
+
+// ---- harness (reference wiring from the picker spec, plus scenario and hooks)
+const stage = document.getElementById("stage"), picker = document.querySelector(".proto-picker"), highlight = picker.querySelector(".proto-picker-highlight");
+const items = [...picker.querySelectorAll(".proto-picker-item:not(.proto-picker-replay)")], replay = picker.querySelector(".proto-picker-replay");
+const note = document.getElementById("note"); let current = 0, nt;
+
+function wire() {
+  stage.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => { note.textContent = "Opens " + b.dataset.open; note.classList.add("on"); clearTimeout(nt); nt = setTimeout(() => note.classList.remove("on"), 1600); }));
+  stage.querySelectorAll("[data-i]").forEach((e) => { const on = (v) => { stage.querySelectorAll(`[data-spot="${e.dataset.i}"],[data-line="${e.dataset.i}"]`).forEach((s) => s.classList.toggle("on", v)); e.classList.toggle("on", v && e.classList.contains("row")); }; e.addEventListener("mouseenter", () => on(true)); e.addEventListener("mouseleave", () => on(false)); e.addEventListener("focusin", () => on(true)); e.addEventListener("focusout", () => on(false)); });
+}
+function moveHighlight() { const el = items[current]; highlight.style.width = el.offsetWidth + "px"; highlight.style.transform = `translateX(${el.offsetLeft}px)`; }
+function mount(i) { stage.innerHTML = ""; requestAnimationFrame(() => { stage.innerHTML = scene(i); wire(); }); }
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  current = i;
+  items.forEach((el, j) => { el.toggleAttribute("data-active", j === i); if (j === i) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current"); });
+  moveHighlight(); document.getElementById("cap").innerHTML = CAP[i];
+  const url = new URL(location); url.searchParams.set("v", i + 1); history.replaceState(null, "", url);
+  mount(i);
+}
+function scenarios() {
+  const box = document.getElementById("scn");
+  box.innerHTML = Object.keys(SCN).map((k) => `<button aria-pressed="${k === scn}">${k} · ${SCN[k].length}</button>`).join("");
+  [...box.children].forEach((b, j) => b.addEventListener("click", () => { scn = Object.keys(SCN)[j]; const url = new URL(location); url.searchParams.set("s", scn); history.replaceState(null, "", url); scenarios(); mount(current); }));
+}
+items.forEach((el, i) => el.addEventListener("click", () => setActive(i)));
+replay.addEventListener("click", () => mount(current));
+window.addEventListener("resize", moveHighlight);
+document.addEventListener("keydown", (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= variants.length) setActive(num - 1);
+  else if (e.key === "ArrowRight") setActive((current + 1) % variants.length);
+  else if (e.key === "ArrowLeft") setActive((current - 1 + variants.length) % variants.length);
+  else if (e.key === "r" || e.key === "R") mount(current);
+});
+scenarios();
+setActive((parseInt(param("v"), 10) || 1) - 1);
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute("data-ready", "")));
+</script>
+</body>
+</html>

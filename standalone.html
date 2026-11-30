@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&display=swap" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Dashboard (standalone)</title>
+    <style>
+      /* Dev only: amh's stylesheet comes in through standalone.tsx; this only lays out the stand-in shell */
+      #header-slot { margin-left: auto; }
+    </style>
+  </head>
+  <body>
+    <div class="app" id="shell" data-side="open">
+      <aside class="side" id="side" aria-label="Sidebar"></aside>
+      <main class="main" id="main">
+        <header class="head">
+          <button type="button" class="ib" id="side-toggle" aria-controls="side" aria-expanded="true" aria-label="Toggle sidebar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2" /><path d="M9.5 5v14" /></svg>
+          </button>
+          <div id="crumbs" style="display: contents"></div><div class="head-actions" id="header-slot"></div>
+        </header>
+        <div class="content"><div id="app" data-application="dashboard"></div></div>
+      </main>
+    </div>
+    <script type="module" src="/src/standalone.tsx"></script>
+  </body>
+</html>

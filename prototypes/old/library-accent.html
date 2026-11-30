@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library accent colour</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 400 14px/20px Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; }
+
+  /* tokens: every variant only swaps these */
+  .v {
+    --text: #18181b; --muted: #6b6b73; --faint: #a1a1aa; --line: #e7e7e4;
+    --bg: #fcfcfb; --surface: #fff; --toolbar: #fcfcfb;
+    --header-bg: rgb(252 252 251 / .8); --header-fg: var(--text); --header-muted: var(--muted); --header-line: var(--line);
+    --accent: #3b5bfd; --accent-ink: #fff; --tint: color-mix(in srgb, var(--accent) 10%, transparent);
+    --c1: var(--accent); --c2: #9aa8fb; --c3: #d4d9fd; --track: #ececea;
+    --gutter: 24px;
+    min-height: 100vh; background: var(--bg); color: var(--text); position: relative;
+  }
+
+  /* 1. ink and one accent: neutral surfaces, colour only where you act */
+  .v1 { --accent: #3b5bfd; }
+
+  /* 2. warm wash: the whole page is tinted, not just the controls */
+  .v2 {
+    --accent: #e0592a; --bg: #fbf6ef; --surface: #fffdf9; --line: #ecdfd0; --text: #2a1d14; --muted: #7d6a5a; --faint: #b3a08f;
+    --toolbar: #f7ecdf; --header-bg: rgb(251 246 239 / .85);
+    --tint: color-mix(in srgb, var(--accent) 13%, transparent);
+    --c1: #e0592a; --c2: #f2a65a; --c3: #f6d9b8; --track: #efe3d4;
+  }
+
+  /* 3. solid chrome: a saturated header and filled active states */
+  .v3 {
+    --accent: #0f766e; --bg: #f7faf9; --surface: #fff; --line: #dde7e5; --toolbar: #eef5f3; --muted: #5f6f6c;
+    --header-bg: #0f766e; --header-fg: #fff; --header-muted: rgb(255 255 255 / .7); --header-line: #0b5f58;
+    --tint: color-mix(in srgb, var(--accent) 12%, transparent);
+    --c1: #0f766e; --c2: #5eb8ae; --c3: #c5e6e1; --track: #e1ece9;
+  }
+
+  /* 4. aurora: soft gradient glow behind glass cards, a multi-hue palette */
+  .v4 {
+    --accent: #7c3aed; --bg: #faf9ff; --surface: rgb(255 255 255 / .72); --line: rgb(124 58 237 / .14); --toolbar: transparent;
+    --header-bg: rgb(255 255 255 / .55); --muted: #6a6785;
+    --tint: color-mix(in srgb, var(--accent) 11%, transparent);
+    --c1: #7c3aed; --c2: #ec4899; --c3: #38bdf8; --track: #ebe8f7;
+  }
+  .v4::before {
+    content: ""; position: absolute; inset: 0 0 auto 0; height: 420px; pointer-events: none;
+    background:
+      radial-gradient(500px 260px at 15% 0, rgb(124 58 237 / .22), transparent 70%),
+      radial-gradient(520px 260px at 60% 0, rgb(236 72 153 / .16), transparent 70%),
+      radial-gradient(520px 280px at 100% 0, rgb(56 189 248 / .2), transparent 70%);
+  }
+  .v4 .card { backdrop-filter: blur(14px) saturate(160%); }
+
+  .header {
+    position: sticky; top: 0; z-index: 5; height: 44px; padding: 0 var(--gutter);
+    display: flex; align-items: center; gap: 12px;
+    background: var(--header-bg); color: var(--header-fg);
+    border-bottom: 1px solid var(--header-line); backdrop-filter: blur(12px) saturate(160%);
+  }
+  .icon-btn {
+    width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 8px;
+    background: transparent; color: var(--header-muted); cursor: pointer;
+    transition: background 120ms ease-out, color 120ms, transform 120ms ease-out;
+  }
+  .icon-btn:hover { background: color-mix(in srgb, currentColor 14%, transparent); color: var(--header-fg); }
+  .icon-btn:active { transform: scale(.96); }
+  .crumbs { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+  .crumbs a { color: var(--header-muted); text-decoration: none; }
+  .crumbs a:hover { color: var(--header-fg); }
+  .crumbs svg { color: var(--header-muted); opacity: .7; }
+  .crumbs .current { color: var(--header-fg); font-weight: 500; }
+
+  .toolbar {
+    position: relative; padding: 12px var(--gutter); display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--line);
+    background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--accent) 5%, transparent) 6px 7px), var(--toolbar);
+  }
+  .search { position: relative; width: 280px; max-width: 100%; }
+  .search svg { position: absolute; left: 10px; top: 50%; translate: 0 -50%; color: var(--muted); }
+  .search input {
+    width: 100%; height: 36px; padding: 0 12px 0 34px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--surface); font: inherit; color: var(--text); outline: none; transition: border-color 120ms, box-shadow 120ms;
+  }
+  .search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
+  .field { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+  .seg { display: inline-flex; padding: 2px; gap: 2px; height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  .seg button { border: 0; padding: 0 12px; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; font-size: 13px; transition: background 140ms ease-out, color 140ms; }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-pressed="true"] { background: var(--tint); color: var(--accent); font-weight: 500; }
+  .count { margin-left: auto; color: var(--muted); font-size: 12px; }
+  .count b { color: var(--accent); font-weight: 600; }
+
+  .layout { position: relative; display: grid; grid-template-columns: 240px 1fr; min-height: calc(100vh - 105px); }
+  .side { padding: 24px var(--gutter); border-right: 1px dashed var(--line); }
+  .side h2 { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
+  .side button {
+    width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; margin: 0 -10px 2px; width: calc(100% + 20px);
+    border: 0; border-radius: 8px; background: none; cursor: pointer; text-align: left; color: var(--muted);
+    transition: background 120ms, color 120ms;
+  }
+  .side button:hover { color: var(--text); background: color-mix(in srgb, var(--text) 4%, transparent); }
+  .side button[aria-current="true"] { color: var(--accent); font-weight: 600; background: var(--tint); }
+  .side .n { font: 400 11px/16px 'JetBrains Mono', ui-monospace, monospace; color: var(--faint); }
+  .side button[aria-current="true"] .n { color: var(--accent); }
+  .v3 .side button[aria-current="true"] { background: var(--accent); color: #fff; }
+  .v3 .side button[aria-current="true"] .n { color: rgb(255 255 255 / .8); }
+  .v3 .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+
+  .grid { padding: 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; align-content: start; }
+  .card { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; transition: border-color 140ms, box-shadow 140ms, transform 140ms ease-out; }
+  .card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 8px 28px -14px color-mix(in srgb, var(--accent) 55%, transparent); transform: translateY(-1px); }
+  .preview {
+    height: 200px; display: grid; place-items: center; padding: 16px; border-bottom: 1px solid var(--line);
+    background: conic-gradient(#0000 25%, color-mix(in srgb, var(--accent) 4%, transparent) 0 50%, #0000 0 75%, color-mix(in srgb, var(--accent) 4%, transparent) 0) 0 0 / 16px 16px;
+  }
+  .preview svg { width: 100%; height: 100%; }
+  .caption { padding: 12px 16px 14px; }
+  .title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #e9c84a; }
+  .dot.ok { background: #3fae68; }
+  .desc { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 18px; }
+  @media (max-width: 720px) { .layout { grid-template-columns: 1fr; } .side { border-right: 0; border-bottom: 1px dashed var(--line); } }
+
+  /* picker (harness chrome, verbatim from spec) */
+  .proto-picker { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(10,10,10,.82); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); box-shadow: 0 0 0 1px rgba(255,255,255,.08) inset, 0 8px 24px rgba(0,0,0,.24), 0 2px 6px rgba(0,0,0,.12); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; line-height: 1; -webkit-font-smoothing: antialiased; user-select: none; }
+  .proto-picker-highlight { position: absolute; top: 4px; left: 0; height: 28px; border-radius: 999px; background: rgba(255,255,255,.12); will-change: transform; }
+  .proto-picker[data-ready] .proto-picker-highlight { transition: transform 250ms cubic-bezier(.23,1,.32,1), width 250ms cubic-bezier(.23,1,.32,1); }
+  @media (prefers-reduced-motion: reduce) { .proto-picker[data-ready] .proto-picker-highlight { transition: none; } * { transition: none !important; } }
+  .proto-picker-item { position: relative; display: flex; align-items: center; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: rgba(255,255,255,.55); font: inherit; cursor: pointer; transition: color 150ms ease-out; }
+  .proto-picker-item:hover { color: rgba(255,255,255,.85); }
+  .proto-picker-item:active { transform: scale(.97); }
+  .proto-picker-item:focus-visible { outline: 2px solid rgba(255,255,255,.4); outline-offset: 2px; }
+  .proto-picker-item[data-active] { color: #fff; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<nav class="proto-picker" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Ink and blue</button>
+  <button class="proto-picker-item">Warm wash</button>
+  <button class="proto-picker-item">Solid chrome</button>
+  <button class="proto-picker-item">Aurora</button>
+</nav>
+
+<script>
+  const bar = (x, y, h) => `<rect x="${x}" y="${y}" width="26" height="${h}" rx="3"/>`;
+  const charts = [
+    () => `<svg viewBox="0 0 280 120"><g fill="var(--c1)">${bar(20,60,50)+bar(62,35,75)+bar(104,50,60)+bar(146,20,90)+bar(188,42,68)}<rect x="230" y="28" width="26" height="82" rx="3" fill="var(--c2)"/></g></svg>`,
+    () => `<svg viewBox="0 0 280 120"><path d="M10 95 C50 80 70 30 110 50 S180 100 210 40 S260 30 270 25 V115 H10Z" fill="var(--c1)" opacity=".12"/><path d="M10 95 C50 80 70 30 110 50 S180 100 210 40 S260 30 270 25" fill="none" stroke="var(--c1)" stroke-width="2.5"/><path d="M10 105 C60 95 90 70 130 80 S200 70 270 55" fill="none" stroke="var(--c2)" stroke-width="2" stroke-dasharray="4 4"/></svg>`,
+    () => `<svg viewBox="0 0 280 120"><g fill="none" stroke-width="18"><circle cx="140" cy="60" r="38" stroke="var(--track)"/><circle cx="140" cy="60" r="38" stroke="var(--c1)" stroke-dasharray="110 240" transform="rotate(-90 140 60)"/><circle cx="140" cy="60" r="38" stroke="var(--c2)" stroke-dasharray="60 240" stroke-dashoffset="-112" transform="rotate(-90 140 60)"/><circle cx="140" cy="60" r="38" stroke="var(--c3)" stroke-dasharray="30 240" stroke-dashoffset="-174" transform="rotate(-90 140 60)"/></g></svg>`,
+    () => `<svg viewBox="0 0 280 120"><rect x="20" y="14" width="240" height="12" rx="3" fill="var(--c1)" opacity=".85"/><g fill="var(--track)"><rect x="20" y="40" width="240" height="8" rx="3"/><rect x="20" y="58" width="240" height="8" rx="3"/><rect x="20" y="76" width="240" height="8" rx="3"/></g><rect x="20" y="94" width="150" height="8" rx="3" fill="var(--c2)" opacity=".6"/></svg>`
+  ];
+  const names = {
+    Revenue: ['Revenue by month','Revenue by outlet','Year on year revenue','Gross margin trend','Average order value','Top selling lines','Revenue split','Weekly takings','Discount impact'],
+    Inventory: ['Stock on hand','Stock cover in weeks','Low stock outlets','Stock movement','Dead stock','Delivery schedule','Batch timeline','Waste by outlet','Reorder points','Stock value','Transfer queue','Shrinkage','Supplier lead time','Count variance','Fastest movers','Stock by category'],
+    Customer: ['Active customers','Repeat rate','Basket size','New versus returning','Loyalty tiers','Footfall by hour']
+  };
+  const descs = ['Compare the last twelve months at a glance.','Break the total down by outlet and range.','Spot drift early with a rolling average.','Hover any point to read the exact value.'];
+  const items = Object.entries(names).flatMap(([cat, list]) => list.map((t, i) => ({ cat, t, k: (i + cat.length) % 4, ok: i % 3 !== 0 })));
+
+  let cat = 'All', sort = 'catalog', q = '';
+  const shell = n => `
+  <div class="v v${n}">
+    <header class="header">
+      <button class="icon-btn" aria-label="Toggle sidebar"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6 3v10"/></svg></button>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="#">Dashboard</a><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m6 3 5 5-5 5"/></svg><span class="current" aria-current="page">Library</span></nav>
+      <button class="icon-btn" aria-label="Ask assistant"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M7 2l1.2 3.3L11.5 6.5 8.2 7.7 7 11 5.8 7.7 2.5 6.5l3.3-1.2zM12 9l.7 1.8 1.8.7-1.8.7L12 14l-.7-1.8-1.8-.7 1.8-.7z"/></svg></button>
+    </header>
+    <div class="toolbar">
+      <label class="search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><input id="q" type="search" placeholder="Search panels" aria-label="Search panels" value="${q}"></label>
+      <div class="field">Sort <div class="seg" id="sort" role="group" aria-label="Sort"></div></div>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="layout"><aside class="side"><h2>Categories</h2><div id="cats"></div></aside><main class="grid" id="grid"></main></div>
+  </div>`;
+
+  function paint(n) {
+    let list = items.filter(x => (cat === 'All' || x.cat === cat) && x.t.toLowerCase().includes(q));
+    if (sort === 'name') list = [...list].sort((a, b) => a.t.localeCompare(b.t));
+    document.getElementById('count').innerHTML = `<b>${list.length}</b> ${list.length === 1 ? 'panel' : 'panels'}`;
+    document.getElementById('grid').innerHTML = list.map(x => `<article class="card"><div class="preview">${charts[x.k]()}</div><div class="caption"><div class="title">${x.t}<span class="dot ${x.ok ? 'ok' : ''}"></span></div><p class="desc">${descs[x.k]}</p></div></article>`).join('') || '<p class="desc">No panels match.</p>';
+    document.getElementById('cats').innerHTML = ['All', ...Object.keys(names)].map(c => `<button data-cat="${c}" aria-current="${c === cat}">${c}<span class="n">${c === 'All' ? items.length : items.filter(x => x.cat === c).length}</span></button>`).join('');
+    document.getElementById('sort').innerHTML = [['catalog','Catalog'],['name','Name']].map(([k, l]) => `<button data-sort="${k}" aria-pressed="${sort === k}">${l}</button>`).join('');
+  }
+
+  const variants = [1, 2, 3, 4].map(n => () => shell(n));
+  const stage = document.getElementById('stage');
+  const picker = document.querySelector('.proto-picker');
+  const highlight = picker.querySelector('.proto-picker-highlight');
+  const pitems = [...picker.querySelectorAll('.proto-picker-item')];
+  let current = 0;
+  function moveHighlight() { const el = pitems[current]; highlight.style.width = el.offsetWidth + 'px'; highlight.style.transform = `translateX(${el.offsetLeft}px)`; }
+  function mount(i) { stage.innerHTML = variants[i](); paint(i + 1); }
+  function setActive(i) {
+    if (i < 0 || i >= variants.length) return;
+    current = i;
+    pitems.forEach((el, j) => { el.toggleAttribute('data-active', j === i); j === i ? el.setAttribute('aria-current', 'true') : el.removeAttribute('aria-current'); });
+    moveHighlight();
+    const url = new URL(location); url.searchParams.set('v', i + 1); history.replaceState(null, '', url);
+    mount(i);
+  }
+  pitems.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+  window.addEventListener('resize', moveHighlight);
+  document.addEventListener('keydown', e => {
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || e.metaKey || e.ctrlKey || e.altKey) return;
+    const num = parseInt(e.key, 10);
+    if (num >= 1 && num <= variants.length) setActive(num - 1);
+    else if (e.key === 'ArrowRight') setActive((current + 1) % variants.length);
+    else if (e.key === 'ArrowLeft') setActive((current - 1 + variants.length) % variants.length);
+  });
+  stage.addEventListener('click', e => {
+    const c = e.target.closest('[data-cat]'); if (c) { cat = c.dataset.cat; paint(current + 1); }
+    const s = e.target.closest('[data-sort]'); if (s) { sort = s.dataset.sort; paint(current + 1); }
+  });
+  stage.addEventListener('input', e => { if (e.target.id === 'q') { q = e.target.value.toLowerCase(); paint(current + 1); } });
+  setActive((parseInt(new URLSearchParams(location.search).get('v'), 10) || 1) - 1);
+  requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+</script>
+</body>
+</html>
