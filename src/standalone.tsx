@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
+import "react/jsx-runtime"; // only libraries (Radix) use it in dev; loaded here so the wait below covers it
 import { DevSidebar } from "./devshell";
 import Application, { applicationId, styles } from "./application";
 import type { Breadcrumb, PageMenu, RemoteContext } from "./contract";
@@ -77,4 +78,6 @@ w.dashboardRoot?.unmount();
 w.crumbsRoot?.unmount();
 w.crumbsRoot = createRoot(document.getElementById("crumbs")!);
 w.dashboardRoot = createRoot(mount);
+// Module Federation fills shared modules in after import; drawing sooner left the page blank ("jsx is not a function")
+await Promise.all((globalThis as { __mf_module_cache__?: { pendingShareLoads?: Promise<unknown>[] } }).__mf_module_cache__?.pendingShareLoads ?? []);
 w.dashboardRoot.render(<Standalone />);

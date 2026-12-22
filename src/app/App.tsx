@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Breadcrumb, RemoteContext } from "../contract";
 import { DashContext, Link, type Dash } from "./dash";
@@ -9,7 +9,9 @@ import { dropDrafts, freshName, isTemplate, KEY, load, MAX_PAGES, read, saved, t
 import { searchList } from "./pageList";
 import { PANEL } from "./panels";
 import { Landing, PageScreen } from "./Workspace";
-import Trace from "../trace/Trace";
+
+// its own chunk, so the other screens do not load it
+const Trace = lazy(() => import("../trace/Trace"));
 
 export default function App({ context }: { context: RemoteContext }) {
   const { navigate, breadcrumbs, searchPages } = context;
@@ -96,7 +98,7 @@ export default function App({ context }: { context: RemoteContext }) {
       {customize && (context.header ? createPortal(customize, context.header) : <div className="hfall">{customize}</div>)}
       <div className="dash">
         {!seg.length ? <Landing />
-          : trace ? <Trace context={traceContext} />
+          : trace ? <Suspense fallback={<div className="empty" role="status">Loading Trace</div>}><Trace context={traceContext} /></Suspense>
           : library ? (PANEL[seg[1]] ? <Detail key={seg[1]} id={seg[1]} /> : <Library />)
           : page ? <PageScreen page={page} panel={seg[1]} />
           : (

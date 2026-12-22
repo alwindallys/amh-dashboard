@@ -5,6 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { federation } from "@module-federation/vite";
 
 const amh = fileURLToPath(new URL("../amh/src", import.meta.url));
+const amhFonts = fileURLToPath(new URL("../amh/public/fonts/manrope", import.meta.url)).replaceAll("\\", "/");
 const src = fileURLToPath(new URL("./src", import.meta.url));
 
 export default defineConfig(({ command }) => ({
@@ -16,6 +17,8 @@ export default defineConfig(({ command }) => ({
       name: "standalone-route-fallback",
       configureServer: (server) =>
         void server.middlewares.use((req, _res, next) => {
+          // amh's stylesheet asks for its own Manrope files, which this app does not have
+          if (req.url?.startsWith("/fonts/manrope/")) req.url = req.url.replace("/fonts/manrope", `/@fs/${amhFonts}`);
           if (req.headers.accept?.includes("text/html") && !req.url?.split("?")[0].includes(".")) req.url = "/standalone.html";
           next();
         }),
@@ -36,6 +39,6 @@ export default defineConfig(({ command }) => ({
   resolve: { alias: (command === "serve" ? { "~": src, "@": amh } : { "~": src }) as Record<string, string>, dedupe: command === "serve" ? ["react", "react-dom"] : [] },
   build: { target: "es2022", rollupOptions: { input: "src/application.tsx" } },
   // amh loads remoteEntry.js from another origin, so both servers allow CORS
-  server: { host: "127.0.0.1", port: 3100, strictPort: true, cors: true, fs: { allow: [".", amh] } },
+  server: { host: "127.0.0.1", port: 3100, strictPort: true, cors: true, fs: { allow: [".", amh, amhFonts] } },
   preview: { host: "127.0.0.1", port: 3100, strictPort: true, cors: true },
 }));

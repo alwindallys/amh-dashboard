@@ -9,19 +9,9 @@ import { ExportMenu, SizeMenu } from "./Menus";
 import { HL, heights, isTemplate, KEY, WN, read, widths, write, type Page, type Tile } from "./pages";
 import { PANEL, TBL } from "./panels";
 import { Sheet } from "./Sheet";
+import { Thumb } from "./Thumb";
 
 const EASE = "cubic-bezier(.23, 1, .32, 1)", GLIDE = "cubic-bezier(.77, 0, .175, 1)";
-
-// A page's layout for the Workspace landing: one labeled block per panel, at its real width
-export function Mini({ page }: { page: Page }) {
-  return (
-    <div className="mini">
-      {page.tiles.length ? page.tiles.map((t) => (
-        <span key={t.uid} className="mb" style={{ gridColumn: `span ${t.w}` }} title={PANEL[t.id].t}>{PANEL[t.id].icon}<span>{PANEL[t.id].t}</span></span>
-      )) : <span className="mb-empty">No panels yet</span>}
-    </div>
-  );
-}
 
 // One page on the landing: its own pages get a menu to rename and delete
 function PageCard({ page }: { page: Page }) {
@@ -35,20 +25,23 @@ function PageCard({ page }: { page: Page }) {
     document.addEventListener("click", away); document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("click", away); document.removeEventListener("keydown", esc); };
   }, [menu]);
-  const count = `${page.tiles.length} ${page.tiles.length === 1 ? "panel" : "panels"}`;
+  const shot = <div className="pshot">{page.tiles[0] && <Thumb id={page.tiles[0].id} />}</div>;
+  const panels = <span className="pc-s">{page.tiles.map((t) => PANEL[t.id].t).join(", ") || "No panels yet"}</span>;
   const skip = useRef(false); // Escape unmounts the field, which may still report a blur
   const commit = (name: string) => { setRenaming(false); if (skip.current) { skip.current = false; return; } const n = name.trim(); if (n && n !== page.name) update(page.id, (p) => ({ ...p, name: n })); };
   return (
     <div className={`pwrap${menu ? " open" : ""}`}>
       {renaming ? (
         <div className="pcard">
-          <Mini page={page} />
-          <input className="pc-t pc-in" aria-label="Page name" autoFocus maxLength={60} defaultValue={page.name} onFocus={(e) => e.currentTarget.select()}
-            onBlur={(e) => commit(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === "Enter") commit(e.currentTarget.value); if (e.key === "Escape") { skip.current = true; setRenaming(false); } }} />
-          <span className="pc-s">{count}</span>
+          {shot}
+          <div className="pcap">
+            <input className="pc-t pc-in" aria-label="Page name" autoFocus maxLength={60} defaultValue={page.name} onFocus={(e) => e.currentTarget.select()}
+              onBlur={(e) => commit(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === "Enter") commit(e.currentTarget.value); if (e.key === "Escape") { skip.current = true; setRenaming(false); } }} />
+            {panels}
+          </div>
         </div>
       ) : (
-        <Link className="pcard" to={`/${page.id}`}><Mini page={page} /><span className="pc-t">{page.name}</span><span className="pc-s">{count}</span></Link>
+        <Link className="pcard" to={`/${page.id}`}>{shot}<div className="pcap"><span className="pc-t">{page.name}</span>{panels}</div></Link>
       )}
       {own && !renaming && (
         <>
@@ -73,15 +66,29 @@ function PageCard({ page }: { page: Page }) {
 }
 
 export function Landing() {
-  const { pages, newPage, full } = useDash();
+  const { ctx, pages, newPage, full } = useDash();
+  const hour = new Date().getHours(), name = ctx.authentication.displayName.trim().split(/\s+/)[0];
+  const cards = (list: Page[]) => list.map((p) => <PageCard key={p.id} page={p} />);
   return (
     <>
       <div id="toolbar" />
       <div id="view">
         <div className="home">
-          <section>
+          <div className="hello">
+            <h1>Good {hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}{name && `, ${name}`}</h1>
+            <div className="acts">
+              <Link className="eb" to="/trace">{I.map}Trace</Link>
+              <Link className="eb" to="/library">{I.grid}Browse library</Link>
+            </div>
+          </div>
+          <section aria-labelledby="ready">
+            <h2 id="ready">Ready-made pages</h2>
+            <div className="pgrid">{cards(pages.filter(isTemplate))}</div>
+          </section>
+          <section aria-labelledby="own">
+            <h2 id="own">Your pages</h2>
             <div className="pgrid">
-              {pages.map((p) => <PageCard key={p.id} page={p} />)}
+              {cards(pages.filter((p) => !isTemplate(p)))}
               <button type="button" className="pcard new" disabled={full} title={full ? "Page limit reached" : undefined} onClick={newPage}>{I.plus}New page</button>
             </div>
           </section>
