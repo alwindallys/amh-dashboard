@@ -23,6 +23,7 @@
 
 /* the stage: the map is the page */
 .t-stage { position: absolute; inset: 0; background: var(--sea); overflow: hidden; }
+.t-stage[data-look="mono"] { --sea: #d5dde4; }
 .t-chart, .t-ov { position: absolute; inset: 0; }
 .t-ov { pointer-events: none; overflow: hidden; }
 .t-fl { position: absolute; z-index: 6; }
@@ -148,27 +149,39 @@
 @media (max-width: 1020px) { .t-cb { width: 220px; } .t-hint { display: none; } .t-lc { bottom: 64px; } }
 @media (max-width: 560px) { .t-key { display: none; } .t-card { bottom: 64px; } } /* a phone has no room for the key; the card gets the space */
 
-/* routes: a comet is one picture that slides along the line (map.ts); the line fades in toward its end */
+/* the illustrated look: buildings, with moving comets and warnings */
+.t-bld { display: block; width: 100%; height: 100%; overflow: visible; }
+.t-bld-s { display: inline-block; flex: none; width: 20px; height: 19px; }
+[data-look="illustrated"] {
+  & .t-pin, & .t-pin.hub, & .t-pin.hub:hover { border: 0; border-radius: 50%; background: none; box-shadow: none; transition: transform 150ms var(--out); }
+  & .t-pin:hover { transform: scale(1.08); }
+  & .t-pin.in { --k: .75; }
+  & .t-pin.warn { --roof: var(--bad-ink); --roof2: #7d2820; }
+  & .t-pin .t-bld { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px #fff); } /* a white edge keeps it readable on the street map */
+  & .t-pin.sel::before { inset: -9px; border-radius: 50%; border: 1.5px dashed var(--accent); }
+  & .t-pin.hot:not(.dwell)::after { content: ""; position: absolute; inset: -1.5px; border-radius: 50%; border: 1.5px solid var(--bad); opacity: 0; pointer-events: none; }
+}
+.t-bdg { position: absolute; top: -5px; right: -3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--bad-ink); box-shadow: 0 0 0 1.5px #fff; color: #fff; font-size: 11px; line-height: 16px; font-weight: 600; }
+.t-pin.idle .t-bdg { display: none; }
+.t-cm { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; transform-origin: 0 0; stroke-linecap: round; opacity: 0; } /* a comet: one picture, slid along its line by map.ts */
+@media (prefers-reduced-motion: no-preference) {
+  [data-look="illustrated"] .t-pin.hot:not(.dwell)::after { animation: t-halo 2.4s ease-out var(--at) infinite; }
+  [data-look="illustrated"] .t-pin.sel::before { animation: t-spin 14s linear infinite; }
+}
+@keyframes t-halo { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(2.2); } }
+@keyframes t-spin { to { transform: rotate(360deg); } }
+
+/* routes: a line with an arrowhead, in its kind's colour */
 .t-rt { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .t-rt g { transition: opacity 200ms var(--out); }
-.t-rt g.out { opacity: 0; }
+.t-rt g[data-k] { animation: t-appear 200ms var(--out); }
+.t-rt g.out { opacity: 0 !important; }
 .t-legs line { stroke: var(--faint); stroke-width: 1.5; stroke-linecap: round; } .t-legs circle { fill: var(--faint); }
-.t-rt path { fill: none; stroke-linecap: round; stroke-linejoin: round; transition: opacity 200ms var(--out); }
-.t-sw { position: relative; display: inline-block; height: 16px; overflow: hidden; vertical-align: middle; line-height: 0; } .t-sw .t-cm { top: 8px; }
-.t-sw path { fill: none; stroke-linecap: round; }
-.t-rt g:has(.t-hit:hover) .t-base { opacity: 1 !important; }
+.t-rt path { fill: none; stroke-linejoin: round; }
+.t-rt .t-base { stroke: currentColor; } .t-rt .t-arr { fill: currentColor; }
+.t-rt .t-base.tr { stroke-dasharray: 7 6; }
+.t-rt g:not(.out):has(.t-hit:hover) { opacity: 1 !important; }
 .t-rt .t-hit { stroke: transparent; pointer-events: stroke; cursor: pointer; }
-.t-cm { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; transform-origin: 0 0; stroke-linecap: round; opacity: 0; }
-:is(.t-rt, .t-sw) .t-base.tr { stroke-dasharray: 7 6; }
-@media (prefers-reduced-motion: no-preference) {
-  .t-pin.hot:not(.dwell)::after { animation: t-halo 2.4s ease-out var(--at) infinite; }
-  .t-pin.sel::before { animation: t-spin 14s linear infinite; }
-  .t-sw .t-cm { opacity: 1; animation: t-comet var(--dur) linear infinite; }
-  .t-rt g.new { animation: t-appear 450ms ease-out both; }
-  .t-rt g.new .t-base:not(.tr) { stroke-dasharray: 1; animation: t-draw 650ms var(--out) both; }
-}
-@keyframes t-comet { to { transform: translateX(var(--to)); } }
-@keyframes t-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes t-appear { from { opacity: 0; } }
 
 /* the street map keeps its light colours in dark mode too */
@@ -187,26 +200,16 @@
 @keyframes t-dwell { from { --p: 0; } to { --p: 100; } }
 .t-nd { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 .t-nd > * { pointer-events: auto; }
-/* a place is a little building standing on its spot */
-.t-pin { --k: 1; position: absolute; left: calc(var(--bw) * var(--k) * -1); top: calc(var(--bu) * var(--k) * -1); width: calc(var(--bw) * var(--k) * 2); height: calc((var(--bu) + var(--bd)) * var(--k)); padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text); cursor: pointer; transition: transform 150ms var(--out); }
-.t-bld { display: block; width: 100%; height: 100%; overflow: visible; }
-.t-pin .t-bld { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px #fff); } /* a white edge keeps it readable on the street map */
-
+/* a place is an icon tile on its spot; a branch is filled, so it leads */
+.t-pin { --k: 1; position: absolute; left: calc(var(--bw) * var(--k) * -1); top: calc(var(--bu) * var(--k) * -1); width: calc(var(--bw) * var(--k) * 2); height: calc((var(--bu) + var(--bd)) * var(--k)); display: grid; place-items: center; padding: 0; border: 1px solid #b9bec6; border-radius: 8px; background: #fff; color: #3a4252; box-shadow: 0 1px 3px rgb(0 0 0 / .14); cursor: pointer; transition: border-color 120ms, background 120ms; }
+.t-pin.hub { border-color: #2b3445; background: #2b3445; color: #fff; }
+.t-pin:hover { border-color: #3a4252; } .t-pin.hub:hover { background: #465268; }
 .t-pin.idle { --k: .88; } /* a little smaller than a place that moved something, and just as solid */
-.t-pin .t-bdg { top: -5px; right: -3px; box-shadow: 0 0 0 1.5px #fff; background: var(--bad-ink); }
-.t-pin.in { --k: .75; } /* beside other categories on one spot; the scale is block()'s in group.ts */
+.t-pin.in { --k: .85; } /* beside other categories on one spot; the scale is block()'s in group.ts */
 /* how many of one category stand here */
-.t-cnt { position: absolute; right: -6px; bottom: -8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #fff; border: 1px solid #23273a; color: #23273a; font-size: 11px; line-height: 14px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
-.t-bld-s { display: inline-block; width: 20px; height: 19px; }
-.t-pin.idle .t-bdg { display: none; }
-.t-pin:hover { transform: scale(1.08); }
-.t-pin.warn::after { content: ""; position: absolute; inset: -1.5px; border-radius: inherit; border: 1.5px solid var(--bad); pointer-events: none; }
-.t-pin.dwell.warn::after { border: 0; }
-.t-pin.sel::before { content: ""; position: absolute; inset: -9px; border-radius: inherit; border: 1.5px dashed var(--accent); pointer-events: none; }
-@keyframes t-halo { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(2.2); } }
-@keyframes t-spin { to { transform: rotate(360deg); } }
-.t-bdg { position: absolute; top: -7px; right: -7px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 11px; line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.t-pin.warn { --roof: var(--bad-ink); --roof2: #7d2820; } .t-pin.warn:not(.hot)::after { border: 0; }
+.t-pin .t-cnt { position: absolute; right: -6px; bottom: -8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #fff; border: 1px solid #b9bec6; color: #3a4252; font-size: 11px; line-height: 14px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
+.t-pin.warn { box-shadow: 0 0 0 1.5px #fff, 0 0 0 3.5px var(--bad-ink); }
+.t-pin.sel::before { content: ""; position: absolute; inset: -7px; border-radius: 13px; border: 2px solid var(--accent); pointer-events: none; }
 .t-nd.dim .t-lab { opacity: .45; }
 .t-lab { position: absolute; display: flex; flex-direction: column; gap: 1px; white-space: nowrap; padding: 3px 8px; font-size: 12px; line-height: 16px; background: var(--glass); border: 1px solid var(--line); border-radius: 8px; pointer-events: none; transition: opacity 150ms var(--out); }
 .t-lab.off { visibility: hidden; }

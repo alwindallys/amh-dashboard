@@ -53,6 +53,6 @@ export const freshName = (ps: Page[]) => {
   return name();
 };
 
-export const KEY = { pages: "amh-dashboard:pages", last: "amh-dashboard:last", bar: "amh-dashboard:pin-bar" };
+export const KEY = { pages: "amh-dashboard:pages", last: "amh-dashboard:last", bar: "amh-dashboard:pin-bar", traceLook: "amh-dashboard:trace-look" };
 export const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 export const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };

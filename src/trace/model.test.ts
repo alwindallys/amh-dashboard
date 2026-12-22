@@ -54,10 +54,10 @@ describe("trace model", () => {
     for (const p of x.data.places) expect(find(x, p.name).some((h) => h.open.plc === p.id)).toBe(p.kind === "branch" || p.kind === "outlet");
   });
 
-  it("gives each outlet category its own building, all smaller than a branch", () => {
+  it("gives each outlet category its own marker, all smaller than a branch", () => {
     const shapes = new Set(x.data.places.filter((p) => onMap(x, p.id)).map(shapeOf));
     expect(shapes).toEqual(new Set(["Branch", "Hospital", "Clinic", "Retail pharmacy", "Wholesaler"]));
-    for (const k of shapes) if (k !== "Branch") expect(reach(k)[0]).toBeLessThan(reach("Branch")[0]);
+    for (const look of ["standard", "illustrated"] as const) for (const k of shapes) if (k !== "Branch") expect(reach(k, look)[0]).toBeLessThan(reach("Branch", look)[0]);
     expect(find(x, "Apotek Contoh Sawahan")[0].c).toBe("Retail pharmacy · Surabaya");
   });
 

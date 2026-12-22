@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { RemoteContext } from "../contract";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
 import { onHand, traceSample, type Kind, type Status } from "../library/port/traceabilitySample";
 import { reduced } from "../app/dash";
-import { Building, Ic, KIND_ICON, shapeOf, SHAPES, STATUS_ICON, type IconName } from "./icons";
-import { swatch, TraceMap, type Layers } from "./map";
+import { KEY, read, write } from "../app/pages";
+import { Ic, KIND_ICON, LOOKS, PlaceIcon, shapeOf, SHAPES, STATUS_ICON, type IconName, type Look } from "./icons";
+import { TraceMap, type Layers } from "./map";
 import {
   addDay, dayFull, dayLabel, daysFrom, dayShort, derive, find as findHits, fmtDay, indexOf, inHubCount, KIND_LABEL, KINDS, lifeRows, MONTHS, onMap, parseDay, placeName, placeType, productName, route as routeName,
   STATUSES, stockTotal, today, transit, transitTotal, weekdayLong, type Hit, type Index, type Row,
@@ -19,6 +20,8 @@ const flip = <T,>(s: Set<T>, v: T) => { const n = new Set(s); if (!n.has(v)) n.a
 type Play = { ix: Map<string, number>; i: number; n: number; step: number; to: string; was: string | null; tm: number };
 
 // ---- small pieces
+// the key's little route: a movement kind in its colour, or in transit (dashed, any colour)
+const Line = ({ k }: { k?: Kind }) => <svg data-k={k} width="22" height="10" aria-hidden="true"><path d="M1 5H14" stroke="currentColor" strokeWidth="2" strokeDasharray={k ? undefined : "4 3"} /><path d="M14 1.5 21 5 14 8.5z" fill="currentColor" /></svg>;
 const Chip = ({ icon, cls = "", children }: { icon?: IconName; cls?: string; children: ReactNode }) => <span className={"t-lb " + cls}>{icon && <Ic n={icon} s={14} />}{children}</span>;
 const StatusChip = ({ s }: { s: Status }) => <Chip icon={STATUS_ICON[s]} cls={s === "Expired" ? "warn" : s === "Recalled" ? "bad" : ""}>{s}</Chip>;
 const Tile = ({ l, v, sub, cls = "" }: { l: string; v: ReactNode; sub?: string; cls?: string }) => <div className={"t-tile " + cls}><small>{l}</small><b>{v}</b>{sub && <i>{sub}</i>}</div>;
@@ -80,6 +83,7 @@ export default function Trace({ context }: { context: RemoteContext }) {
   const yest = addDay(today(), -1);
   const [day, setDayRaw] = useState(() => (yest < x.first ? x.first : yest > x.last ? x.last : yest));
   const [kinds, setKinds] = useState<Set<Kind>>(() => new Set(KINDS)), [stat, setStat] = useState<Set<Status>>(() => new Set(STATUSES)), [hub, setHub] = useState<string | null>(null);
+  const [look, setLook] = useState<Look>(() => { const v = read(KEY.traceLook); return v && Object.hasOwn(LOOKS, v) ? (v as Look) : "illustrated"; });
   const [lay, setLay] = useState<Layers>({ flows: true, names: true, geo: true }), [leftOpen, setLeftOpen] = useState(false), [tab, setTab] = useState<"life" | "hold">("life");
   const [sel, setSel] = useState<string | null>(null), [hov, setHov] = useState<string | null>(null), [q, setQ] = useState(""), [fi, setFi] = useState(0), [zoom, setZoom] = useState(100);
   const [land, setLand] = useState<string | null>(null), [failed, setFailed] = useState(0), [tries, setTries] = useState(0), [ready, setReady] = useState(false), [, bump] = useReducer((n: number) => n + 1, 0);
@@ -104,11 +108,15 @@ export default function Trace({ context }: { context: RemoteContext }) {
     if (!land || !chart.current || !ov.current || !tip.current || !stage.current) return;
     const m = new TraceMap({ chart: chart.current, ov: ov.current, tip: tip.current, stage: stage.current }, land, {
       openPlace: (id) => navigate(`/trace/place/${id}`), openBatch: (bi, mi) => openBatchRef.current(bi, mi), roamed: () => stopPlay(), zoomed: setZoom,
-    });
+    }, look);
     map.current = m; setReady(true);
     return () => { m.dispose(); map.current = null; setReady(false); };
   }, [land]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const h = () => stopPlay(false); signal.addEventListener("abort", h); return () => signal.removeEventListener("abort", h); }, [signal]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- the map follows what is shown; first of these effects, as the ones below aim the camera at what it holds
+  const view = { index: x, rows: s.list, held: s.held, batch: b, plc, hov, sel, play: p && { i: p.i, n: p.n, step: p.step, to: p.to, ix: p.ix }, lay, look, left: leftShown, right: rightShown };
+  useEffect(() => { map.current?.set(view); });
 
   // ---- playing a batch: its movements in date order, one at a time (about six seconds in all); the page shows what has happened so far
   function stopPlay(restore = true) { const c = pl.current; if (!c) return; clearTimeout(c.tm); pl.current = null; if (restore) { setSel(c.was); } bump(); }
@@ -132,9 +140,6 @@ export default function Trace({ context }: { context: RemoteContext }) {
     return () => stopPlay(false);
   }, [bid, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ---- the map follows what is shown
-  const view = { index: x, rows: s.list, held: s.held, batch: b, plc, hov, sel, play: p && { i: p.i, n: p.n, step: p.step, to: p.to, ix: p.ix }, lay, left: leftShown, right: rightShown };
-  useEffect(() => { map.current?.set(view); });
   useEffect(() => { if (ready && !bid) map.current?.flyHome(true); }, [ready, day, hub, plc, leftShown, bid]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (p) rbody.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" }); }, [sel]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -187,7 +192,7 @@ export default function Trace({ context }: { context: RemoteContext }) {
     return (
       <>
         <div className="t-gtl"><span>On hand</span></div>
-        {ids.map((i) => { const bad = (h[i] ?? 0) !== (bt.recorded[i] ?? 0); return <div key={i} className="t-row"><span className="t-nm"><Building of={shapeOf(x.place.get(i)!)} /><span className="t-el">{placeName(x, i)}</span></span><span className="t-rr">{bad && <Chip icon="alert" cls="warn">Recorded {f(bt.recorded[i] ?? 0)}</Chip>}<span className="t-num">{f(h[i] ?? 0)}</span></span></div>; })}
+        {ids.map((i) => { const bad = (h[i] ?? 0) !== (bt.recorded[i] ?? 0); return <div key={i} className="t-row"><span className="t-nm"><PlaceIcon of={shapeOf(x.place.get(i)!)} look={look} /><span className="t-el">{placeName(x, i)}</span></span><span className="t-rr">{bad && <Chip icon="alert" cls="warn">Recorded {f(bt.recorded[i] ?? 0)}</Chip>}<span className="t-num">{f(h[i] ?? 0)}</span></span></div>; })}
         {tr.map((m, i) => <div key={i} className="t-row"><span className="t-nm"><Ic n="swap" /><span className="t-el">In transit to {placeName(x, m.to)}</span></span><span className="t-num">{f(m.qty)}</span></div>)}
         {!ids.length && !tr.length && <Empty>Nothing on hand</Empty>}
       </>
@@ -226,7 +231,7 @@ export default function Trace({ context }: { context: RemoteContext }) {
       ) : plc && (
         <>
           <div className="t-hd">
-            <div className="t-hrow"><span className="t-mut t-sm"><Building of={shapeOf(x.place.get(plc)!)} /> {placeType(x.place.get(plc)!)}</span><button type="button" className="icon-btn" aria-label="Close" onClick={home}><Ic n="x" /></button></div>
+            <div className="t-hrow"><span className="t-mut t-sm"><PlaceIcon of={shapeOf(x.place.get(plc)!)} look={look} /> {placeType(x.place.get(plc)!)}</span><button type="button" className="icon-btn" aria-label="Close" onClick={home}><Ic n="x" /></button></div>
             <div><div className="t-dt">{placeName(x, plc)}</div><div className="t-mut">{x.place.get(plc)!.city}</div></div>
             <div className="t-tiles"><Tile l="Movements" v={f(s.list.length)} /><Tile l="Batches" v={f(new Set(s.list.map((r) => r.b.id)).size)} /><Tile l="Units in" v={f(s.list.filter((r) => r.m.to === plc).reduce((a, r) => a + r.m.qty, 0))} /><Tile l="Units out" v={f(s.list.filter((r) => r.m.from === plc).reduce((a, r) => a + r.m.qty, 0))} /></div>
           </div>
@@ -237,7 +242,6 @@ export default function Trace({ context }: { context: RemoteContext }) {
     </div>
   );
 
-  const sw = useMemo(() => ({ kinds: KINDS.map((k) => swatch(k)), transit: swatch(null) }), []);
   const ctl = <DateCtl x={x} day={day} yest={yest} setDay={setDay} />;
   const hc = context.header;
   const noData = !x.data.batches.length;
@@ -245,7 +249,7 @@ export default function Trace({ context }: { context: RemoteContext }) {
   return (
     <div className="t-root" onPointerDownCapture={halt} onKeyDownCapture={(e) => { if (!["Tab", "Shift", "Control", "Alt", "Meta"].includes(e.key)) halt(); }}>
       {hc && createPortal(ctl, hc)}
-      <section className="t-stage" ref={stage} aria-label="Trace map">
+      <section className="t-stage" ref={stage} data-look={look} aria-label="Trace map">
         <div className="t-chart" ref={chart} />
         <div className="t-ov" ref={ov} aria-label="Places on the map" />
         {/* toolbar */}
@@ -266,7 +270,7 @@ export default function Trace({ context }: { context: RemoteContext }) {
                   <div key={h.t + h.id}>
                     {(i === 0 || hits[i - 1].t !== h.t) && <div className="t-gh">{h.t}</div>}
                     <button type="button" role="option" aria-selected={i === fiAt} className="t-co" data-act={i === fiAt || undefined} onClick={() => goHit(h)}>
-                      {h.t === "Places" ? <Building of={shapeOf(x.place.get(h.id)!)} /> : <Ic n={h.t === "Documents" ? "doc" : "box"} s={14} />}<span className="t-el">{h.a}</span><span className="t-mut t-el">{h.c}</span>
+                      {h.t === "Places" ? <PlaceIcon of={shapeOf(x.place.get(h.id)!)} look={look} /> : <Ic n={h.t === "Documents" ? "doc" : "box"} s={14} />}<span className="t-el">{h.a}</span><span className="t-mut t-el">{h.c}</span>
                     </button>
                   </div>
                 ))}
@@ -277,10 +281,10 @@ export default function Trace({ context }: { context: RemoteContext }) {
             {KINDS.map((k) => <DropdownMenuCheckboxItem key={k} checked={kinds.has(k)} onSelect={keep} onCheckedChange={() => setKinds(flip(kinds, k))}><Ic n={KIND_ICON[k]} s={14} />{KIND_LABEL[k]}<Count n={s.counts[k]} /></DropdownMenuCheckboxItem>)}
             {kinds.size < KINDS.length && <><DropdownMenuSeparator /><DropdownMenuCheckboxItem checked={false} onCheckedChange={() => setKinds(new Set(KINDS))}>Show all</DropdownMenuCheckboxItem></>}
           </Menu>
-          <Menu icon="store" label={hub ? placeName(x, hub) : "All branches"} on={!!hub}>
+          <Menu icon="branch" label={hub ? placeName(x, hub) : "All branches"} on={!!hub}>
             <DropdownMenuRadioGroup value={hub ?? "all"} onValueChange={(v) => filter(() => setHub(v === "all" ? null : v))}>
               <DropdownMenuRadioItem value="all">All branches</DropdownMenuRadioItem>
-              {x.data.places.filter((pl2) => pl2.kind === "branch").map((br) => <DropdownMenuRadioItem key={br.id} value={br.id}><Ic n="store" s={14} />{br.name}<Count n={inHubCount(x, s.dayAll, br.id)} /></DropdownMenuRadioItem>)}
+              {x.data.places.filter((pl2) => pl2.kind === "branch").map((br) => <DropdownMenuRadioItem key={br.id} value={br.id}><Ic n="branch" s={14} />{br.name}<Count n={inHubCount(x, s.dayAll, br.id)} /></DropdownMenuRadioItem>)}
             </DropdownMenuRadioGroup>
           </Menu>
           <Menu icon="ok" label={stat.size === 3 ? "All statuses" : stat.size === 1 ? [...stat][0] : `${stat.size} statuses`} on={stat.size < 3}>
@@ -290,14 +294,19 @@ export default function Trace({ context }: { context: RemoteContext }) {
           {!hc && ctl}
           <Menu icon="layers" align="end">
             {([["flows", "Movements"], ["names", "Place names"], ["geo", "Geography names"]] as const).map(([k, l]) => <DropdownMenuCheckboxItem key={k} checked={lay[k]} onSelect={keep} onCheckedChange={() => setLay({ ...lay, [k]: !lay[k] })}>{l}</DropdownMenuCheckboxItem>)}
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>Map style</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={look} onValueChange={(v) => { setLook(v as Look); write(KEY.traceLook, v); }}>
+              {Object.entries(LOOKS).map(([k, l]) => <DropdownMenuRadioItem key={k} value={k} onSelect={keep}>{l}</DropdownMenuRadioItem>)}
+            </DropdownMenuRadioGroup>
           </Menu>
         </div>
         {left}{right}
         <div className="t-hint">Scroll to zoom · Drag to pan · Select a marker to see its movements</div>
         <div className="t-fl t-glass t-key">
-          {SHAPES.map((k) => <span key={k}><Building of={k} />{k}</span>)}
-          {KINDS.map((k, i) => s.list.some((r) => r.m.kind === k) && <span key={k}><span dangerouslySetInnerHTML={{ __html: sw.kinds[i] }} />{KIND_LABEL[k]}</span>)}
-          {s.list.some((r) => transit(r.m)) && <span><span dangerouslySetInnerHTML={{ __html: sw.transit }} />In transit</span>}{bid && <span><b>Number</b> on hand</span>}
+          {SHAPES.map((k) => <span key={k}><PlaceIcon of={k} look={look} s={14} />{k}</span>)}
+          {KINDS.map((k) => s.list.some((r) => r.m.kind === k) && <span key={k}><Line k={k} />{KIND_LABEL[k]}</span>)}
+          {s.list.some((r) => transit(r.m)) && <span><Line />In transit</span>}{bid && <span><b>Number</b> on hand</span>}
         </div>
         <div className="t-fl t-glass t-zoom">
           <button type="button" className="icon-btn" aria-label="Zoom out" onClick={() => map.current?.zoomBy(0.6)}><Ic n="minus" /></button>
