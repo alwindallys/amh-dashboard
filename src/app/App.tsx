@@ -50,7 +50,7 @@ export default function App({ context }: { context: RemoteContext }) {
         // a panel is on a page once: fullscreen and the table view are keyed by panel
         setPages((ps) => (ps.some((p) => p.id === id) ? ps.map((p) => (p.id === id && !p.tiles.some((x) => x.id === panel) ? { ...p, tiles: [...p.tiles, t], draft: undefined } : p)) : [...ps, { id, name: freshName(ps), tiles: [t] }]));
         setLast(id); write(KEY.last, id);
-        // a page made from here opens in customizing, like the Workspace button does, so the menu cannot be clicked again by mistake
+        // a page made from here opens in customizing, like the Pages button does, so the menu cannot be clicked again by mistake
         if (o.page === "new") { setEditId(id); navigate(`/${id}`); }
         return id;
       },
@@ -78,7 +78,7 @@ export default function App({ context }: { context: RemoteContext }) {
       items.push({ label: "Library", route: "/library" });
       if (PANEL[seg[1]]) items.push({ label: PANEL[seg[1]].t, route: `/library/${seg[1]}` });
     } else {
-      items.push({ label: "Workspace", route: "/" });
+      items.push({ label: "Pages", route: "/" });
       if (page) {
         items.push({ label: page.name, route: `/${page.id}` });
         if (fs) items.push({ label: PANEL[fs].t, route: `/${page.id}/${fs}` });
@@ -105,7 +105,7 @@ export default function App({ context }: { context: RemoteContext }) {
             <div id="view"><div className="page"><div className="empty">
               <h2>This page doesn't exist</h2>
               <p>It may have been removed.</p>
-              <Link className="btn" to="/">Go to Workspace</Link>
+              <Link className="btn" to="/">Go to Pages</Link>
             </div></div></div>
           )}
       </div>

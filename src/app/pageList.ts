@@ -2,10 +2,10 @@
 
 // amh takes at most 50 pages and labels of at most 80 characters, and rejects the whole list beyond that
 export const searchList = (pages: { id: string; name: string }[]) => [
-  { label: "Workspace", route: "/" },
+  { label: "Pages", route: "/" },
   { label: "Library", route: "/library" },
   { label: "Trace", route: "/trace" },
-  ...pages.map((p) => ({ label: p.name.slice(0, 80), route: `/${p.id}`, parents: ["Workspace"] })),
+  ...pages.map((p) => ({ label: p.name.slice(0, 80), route: `/${p.id}`, parents: ["Pages"] })),
 ].slice(0, 50);
 
 // The pages amh ships with, plus the person's saved ones (see pages.ts)

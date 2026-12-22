@@ -66,7 +66,7 @@ export default function Home({ context }: { context: RemoteContext }) {
   }, [routeAt]);
   useEffect(() => {
     // The page menu belongs to the last crumb, so it moves to the panel's name while one is open
-    breadcrumbs([{ label: "Workspace", route: "/" }, {
+    breadcrumbs([{ label: "Pages", route: "/" }, {
       label: page.name, route: pageRoute(home.pi),
       menu: fullTile ? undefined : {
         pages: [...home.pages.map((p, i) => ({ label: p.name, route: pageRoute(i), current: i === home.pi })), { label: "Library", route: "/library" }],
@@ -295,7 +295,7 @@ export default function Home({ context }: { context: RemoteContext }) {
       {page.tiles.length === 0 ? (
         <div className="empty">
           <Icon name="layers" className="empty-i" />
-          <p>Your workspace is empty. Add a widget to start.</p>
+          <p>This page is empty. Add a widget to start.</p>
           {editable && <button type="button" className="btn primary" onClick={() => { setEdit(true); setDlg("add"); }}><Icon name="plus" />Add panel</button>}
         </div>
       ) : shown.length === 0 ? (
@@ -364,7 +364,7 @@ export default function Home({ context }: { context: RemoteContext }) {
           <div className="pick-b">
             {(() => {
               const on = new Set(page.tiles.map((x) => x.id)), left = PANELS.filter((p) => !on.has(p.id));
-              if (!left.length) return <p className="empty-s">Every panel is already on your workspace.</p>;
+              if (!left.length) return <p className="empty-s">Every panel is already on this page.</p>;
               return CATEGORIES.map((c) => {
                 const ps = left.filter((p) => p.cat === c);
                 return ps.length ? (

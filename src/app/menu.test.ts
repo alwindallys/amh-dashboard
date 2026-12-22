@@ -6,17 +6,17 @@ const current = (menu: ReturnType<typeof sidebarMenu>) =>
   menu.pages.flatMap((p) => [p, ...(p.subpages ?? [])]).filter((p) => p.current).map((p) => p.label);
 
 describe("sidebar menu", () => {
-  it("lists Workspace with at most 20 of its pages, and Library", () => {
+  it("lists Pages with at most 20 of its pages, and Library", () => {
     const menu = sidebarMenu(pages, "library");
-    expect(menu.pages.map((p) => p.label)).toEqual(["Workspace", "Library"]);
+    expect(menu.pages.map((p) => p.label)).toEqual(["Pages", "Library"]);
     expect(menu.pages[0].subpages).toHaveLength(20);
     expect(current(menu)).toEqual(["Library"]);
   });
 
-  it("marks one current page, falling back to Workspace for a page it does not list", () => {
+  it("marks one current page, falling back to Pages for a page it does not list", () => {
     expect(current(sidebarMenu(pages, "workspace", "p1"))).toEqual(["Page 1"]);
-    expect(current(sidebarMenu(pages, "workspace", "p21"))).toEqual(["Workspace"]);
-    expect(current(sidebarMenu(pages, "workspace"))).toEqual(["Workspace"]);
+    expect(current(sidebarMenu(pages, "workspace", "p21"))).toEqual(["Pages"]);
+    expect(current(sidebarMenu(pages, "workspace"))).toEqual(["Pages"]);
     expect(current(sidebarMenu(pages, "trace"))).toEqual([]);
   });
 });

@@ -8,7 +8,7 @@ import { useHome } from "./store";
 export default function Landing({ context }: { context: RemoteContext }) {
   const { breadcrumbs, navigate } = context;
   const [home, setHome] = useHome();
-  useEffect(() => { breadcrumbs([{ label: "Workspace", route: "/" }]); return () => breadcrumbs([]); }, [breadcrumbs]);
+  useEffect(() => { breadcrumbs([{ label: "Pages", route: "/" }]); return () => breadcrumbs([]); }, [breadcrumbs]);
   const add = () => {
     const n = home.pages.length;
     setHome({ pi: n, pages: [...home.pages, { name: `Page ${n + 1}`.slice(0, NAME_MAX), tiles: [], quiet: [] }] });
@@ -16,7 +16,7 @@ export default function Landing({ context }: { context: RemoteContext }) {
   };
   return (
     <div className="land">
-      <h1 className="sr">Workspace</h1>
+      <h1 className="sr">Pages</h1>
       <div className="pgrid">
         {home.pages.map((p, i) => (
           <a key={i} className="pcard" href={pageRoute(i)} onClick={(e) => { e.preventDefault(); navigate(pageRoute(i)); }}>
