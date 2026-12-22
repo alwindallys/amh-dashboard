@@ -1,10 +1,12 @@
 // shortcut: seeded sample data for the traceability prototype, typed like a future API response. Replace with the server's scoped data (ADR-002).
-// Names are real public institutions and companies; quantities, batches and documents are invented.
+// Hospitals and principals are real public institutions and companies; the clinics, pharmacies and wholesalers, and all quantities, batches and documents, are invented.
 import { rng, type Mode } from "../../home/data";
 
 export type Kind = "received" | "transferred" | "delivered" | "returned" | "disposed";
 export type PlaceKind = "principal" | "branch" | "outlet" | "disposal";
-export type Place = { id: string; name: string; kind: PlaceKind; city: string; lat: number; lng: number; branch?: string };
+// the same four categories as the Workspace (TYPES in src/home/data.ts)
+export type OutletType = "Hospital" | "Clinic" | "Retail pharmacy" | "Wholesaler";
+export type Place = { id: string; name: string; kind: PlaceKind; city: string; lat: number; lng: number; branch?: string; type?: OutletType };
 export type Product = { id: string; name: string; principal: string };
 export type Status = "Active" | "Expired" | "Recalled";
 // day is the sent day; a transfer lands on arrived, and one without it is still in transit
@@ -37,7 +39,7 @@ const BRANCHES: [string, string, number, number][] = [
   ["BR-SBY", "Surabaya", -7.257, 112.738], ["BR-MLG", "Malang", -7.983, 112.632], ["BR-SMG", "Semarang", -6.993, 110.42],
   ["BR-MDN", "Medan", 3.59, 98.674], ["BR-MKS", "Makassar", -5.147, 119.413], ["BR-DPS", "Bali", -8.65, 115.216],
 ];
-const OUTLETS: [string, string, number, number][] = [ // [name, branch id, lat, lng]
+const OUTLETS: [string, string, number, number, OutletType?][] = [ // [name, branch id, lat, lng, category; a hospital when left out]
   ["RSUD Dr. Soetomo", "BR-SBY", -7.2692, 112.7585], ["RS Premier Surabaya", "BR-SBY", -7.2989, 112.7597], ["RSUD Dr. Mohamad Soewandhie", "BR-SBY", -7.2418, 112.7384],
   // Surabaya has enough outlets to test "top five plus other"; coordinates are approximate
   ["RS Husada Utama", "BR-SBY", -7.2655, 112.756], ["Siloam Hospitals Surabaya", "BR-SBY", -7.2745, 112.7475], ["RS Darmo", "BR-SBY", -7.287, 112.7385],
@@ -47,6 +49,9 @@ const OUTLETS: [string, string, number, number][] = [ // [name, branch id, lat, 
   ["RSUP H. Adam Malik", "BR-MDN", 3.518, 98.605], ["RS Columbia Asia Medan", "BR-MDN", 3.592, 98.675], ["RS Santa Elisabeth Medan", "BR-MDN", 3.5720, 98.6586],
   ["RSUP Dr. Wahidin Sudirohusodo", "BR-MKS", -5.134, 119.493], ["RS Awal Bros Makassar", "BR-MKS", -5.1587, 119.4313],
   ["RSUP Prof. Dr. I.G.N.G. Ngoerah", "BR-DPS", -8.6755, 115.2175], ["RS BIMC Kuta", "BR-DPS", -8.7237, 115.1745],
+  ["Klinik Contoh Rungkut", "BR-SBY", -7.302, 112.777, "Clinic"], ["Apotek Contoh Sawahan", "BR-SBY", -7.272, 112.718, "Retail pharmacy"], ["PBF Contoh Margomulyo", "BR-SBY", -7.248, 112.682, "Wholesaler"],
+  ["Apotek Contoh Blimbing", "BR-MLG", -7.944, 112.643, "Retail pharmacy"], ["Klinik Contoh Banyumanik", "BR-SMG", -7.058, 110.42, "Clinic"], ["PBF Contoh Medan Timur", "BR-MDN", 3.612, 98.698, "Wholesaler"],
+  ["Apotek Contoh Panakkukang", "BR-MKS", -5.152, 119.448, "Retail pharmacy"], ["Klinik Contoh Sanur", "BR-DPS", -8.682, 115.253, "Clinic"],
 ];
 const PRINCIPALS: [string, string, number, number][] = [
   ["PT Kalbe Farma Tbk", "Jakarta", -6.2, 106.85], ["PT Kimia Farma Tbk", "Jakarta", -6.18, 106.83], ["PT Dexa Medica", "Palembang", -2.98, 104.76],
@@ -72,7 +77,7 @@ export function traceSample(mode: Mode = "demo"): TraceData {
   const places: Place[] = [
     ...BRANCHES.map(([id, name, lat, lng]): Place => ({ id, name: worst && id === "BR-SBY" ? "Surabaya Raya dan Sidoarjo Gerbangkertosusila" : name, kind: "branch", city: name, lat, lng })),
     ...PRINCIPALS.map(([name, city, lat, lng], i): Place => ({ id: `PR-${i}`, name, kind: "principal", city, lat, lng })),
-    ...OUTLETS.map(([name, branch, lat, lng], i): Place => ({ id: `OT-${i}`, name, kind: "outlet", city: BRANCHES.find((b) => b[0] === branch)![1], lat, lng, branch })),
+    ...OUTLETS.map(([name, branch, lat, lng, type = "Hospital"], i): Place => ({ id: `OT-${i}`, name, kind: "outlet", city: BRANCHES.find((b) => b[0] === branch)![1], lat, lng, branch, type })),
     DISPOSAL,
   ];
   const outletsOf = (branch: string) => places.filter((p) => p.kind === "outlet" && p.branch === branch);

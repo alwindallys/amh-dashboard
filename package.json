@@ -22,6 +22,7 @@
     "leaflet": "^1.9.4",
     "leaflet.markercluster": "^1.5.3",
     "lucide-react": "^1.74.0",
+    "maplibre-gl": "^6.23.1",
     "pg": "^8.23.1",
     "radix-ui": "^1.8.1",
     "react": "^19.3.0",
