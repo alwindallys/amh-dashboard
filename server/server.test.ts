@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 import * as pages from "./pages.ts";
 import type { User } from "./pages.ts";
+import { trace } from "./trace.ts";
 
 const url = process.env.DASHBOARD_TEST_DATABASE_URL;
 const schema = `dash_test_${randomUUID().slice(0, 8)}`;
@@ -152,5 +153,100 @@ describe.skipIf(!url)("http", () => {
     const bad = await call(ana, `/api/pages/${id}`, { method: "PUT", body: "{not json" });
     expect(bad.status).toBe(400);
     expect(await bad.json()).toEqual({});
+  });
+});
+
+describe.skipIf(!url)("trace", () => {
+  let pool: pg.Pool;
+  const schemaName = `dash_trace_${randomUUID().slice(0, 8)}`;
+  beforeAll(async () => {
+    const admin = new pg.Pool({ connectionString: url });
+    await admin.query(`create schema ${schemaName}`);
+    await admin.end();
+    pool = new pg.Pool({ connectionString: url, options: `-c search_path=${schemaName}` });
+    await pool.query(`
+      create table master_branch (branch_id text, branch_name text); insert into master_branch values ('AMP','Amplas'),('MDN','Medan'),('ACH','Aceh'),('DPS','Bali');
+      create table master_product (product_id text, product_name text); insert into master_product values ('X1','Gauze');
+      create table transaction_inventory (branch_id text, product_id text, batch_id text, expiry_date date, batch_qty bigint); insert into transaction_inventory values ('ACH','X1','B1','2020-01-31',4), ('MDN','X1','B90',current_date + 90,1), ('MDN','X1','B91',current_date + 91,1);
+      create table report_customer_outlet (outlet_id bigint, branch_id text, customer_id text, outlet_name text, outlet_type text, outlet_city text, outlet_latitude float8, outlet_longitude float8);
+      insert into report_customer_outlet values (7,'ACH','1','RSUD X','Hospital (B)','Kota Banda Aceh',5.5,95.3), (8,'DPS','2','Abroad','Clinic',null,-33.7,150.9);
+      create table transaction_movement (movement_id int generated always as identity, branch_id text, movement_date date, movement_type text, document_no text, product_id text, batch_id text, expiry_date date, movement_qty numeric, partner_id text, partner_name text, partner_branch_id text, received_date date, entered_at timestamp);
+      insert into transaction_movement (branch_id, movement_date, movement_type, document_no, product_id, batch_id, expiry_date, movement_qty, partner_id, partner_name, partner_branch_id, received_date) values
+        ('AMP','2026-01-05','transfer_out','SJ/1','X1','B1','2020-01-31',-5,'9','ALEXA ACEH','ACH','2026-01-06'),
+        ('MDN','2026-01-05','transfer_in','SJ/ 1','X1','B1','2020-01-31',5,'9','MDN - IDR','MDN',null), -- Medan only books it through
+        ('MDN','2026-01-05','transfer_out','SJ/1','X1','B1','2020-01-31',-5,'9','ALEXA ACEH','ACH','2026-01-06'),
+        ('ACH','2026-01-06','transfer_in','SJ/1','X1','B1','2020-01-31',5,'9','MDN - IDR','MDN',null),
+        ('ACH','2026-01-07','delivered','F/1','X1','B1','2020-01-31',-1,'1','RSUD X',null,null),
+        ('DPS','2026-01-08','delivered','F/2','X1','NO BATCH',null,-2,'2','ABROAD',null,null),
+        ('MDN','2026-01-09','transfer_out','P/1','X1','NO BATCH',null,-3,'9','ALEXA MEDAN','MDN',null), -- to itself
+        ('MDN','2026-01-09','transfer_out','SJ/2','X1','NO BATCH',null,-3,'9','ALEXA BALI','DPS',null),
+        ('AMP','2026-01-05','received','P/9','X1','B1','2020-01-31',9,'5','PT. SENTRA ASIA GEMILANG - JKT',null,null),
+        ('AMP','2025-01-01','opening',null,'X1','B1','2020-01-31',2,null,null,null,null),
+        ('ACH','2025-01-01','opening',null,'X1','B1','2020-01-31',-1,null,null,null,null), -- a debt in the books, not stock
+        ('ACH','2026-02-01','transfer_out','SJ/ACH-AMPLS/1','X1','B2',null,-6,'9','ALEXA MEDAN','MDN','2026-02-02'), -- to Amplas by way of Medan's books
+        ('MDN','2026-02-02','transfer_in','SJ/ACH-AMPLS/1','X1','B2',null,6,'9','ALEXA ACEH','ACH',null),
+        ('MDN','2026-02-02','transfer_out','SJ/ACH-AMPLS/1','X1','B2',null,-6,'9','ALEXA MEDAN','AMP','2026-02-03'),
+        ('ACH','2026-02-05','transfer_out','SJ/ACH-AMPLS/2','X1','B2',null,-1,'9','ALEXA MEDAN','MDN','2026-02-06'), -- Medan did not send it on yet
+        ('ACH','2026-02-07','transfer_out','SJ/ACH-MDN/3','X1','B2',null,-2,'9','ALEXA MEDAN','MDN','2026-02-08'),
+        ('MDN',current_date,'transfer_out','SJ/3','X1','NO BATCH',null,-3,'9','ALEXA BALI','DPS',null);`);
+  });
+  afterAll(async () => {
+    await pool.query(`drop schema ${schemaName} cascade`);
+    await pool.end();
+  });
+
+  it("shows a shipment once, from where it left, and says what was never booked in", async () => {
+    const t = await trace(pool, "all"), b1 = t.batches.find((b) => b.no === "B1")!, none = t.batches.find((b) => b.no === "No batch")!;
+    expect(t.places.find((p) => p.id === "S-Jakarta")).toMatchObject({ name: "Jakarta", kind: "principal" });
+    expect(b1.moves).toEqual([
+      { day: "2025-01-01", kind: "opening", qty: 2, from: "", to: "AMP", doc: "" },
+      { day: "2026-01-05", kind: "received", qty: 9, from: "S-Jakarta", to: "AMP", doc: "P/9" },
+      { day: "2026-01-05", kind: "transferred", qty: 5, from: "AMP", to: "ACH", doc: "SJ/1", arrived: "2026-01-06" },
+      { day: "2026-01-07", kind: "delivered", qty: 1, from: "ACH", to: "O7", doc: "F/1" }]);
+    expect(b1).toMatchObject({ status: "Expired", expiry: "2020-01-31", stock: { AMP: 6, ACH: 3 }, recorded: { ACH: 4 } });
+    expect(none.moves.map((m) => [m.doc, !!m.unbooked])).toEqual([["F/2", false], ["SJ/2", true], ["SJ/3", false]]);
+    expect(t.places.filter((p) => p.city === "Medan").map((p) => p.name)).toEqual(["Medan (Amplas)", "Medan (Katamso)"]);
+    expect(["B90", "B91"].map((no) => t.batches.find((b) => b.no === no)?.status)).toEqual(["Expiring", "Active"]);
+    const kind = (id: string) => t.places.find((p) => p.id === id)?.kind;
+    expect([kind("AMP"), kind("MDN"), kind("O7"), kind("O8")]).toEqual(["warehouse", "branch", "outlet", "unmapped"]);
+  });
+
+  it("gives an entry time only when a document was typed in on its own day, and orders the day by it", async () => {
+    await pool.query(`insert into transaction_movement (branch_id, movement_date, movement_type, document_no, product_id, batch_id, movement_qty, partner_id, partner_name, entered_at) values
+      ('ACH','2026-03-02','delivered','F/late','X1','B3',-1,'1','RSUD X','2026-03-04 08:00'), ('ACH','2026-03-02','delivered','F/two','X1','B3',-1,'1','RSUD X','2026-03-02 14:05'),
+      ('ACH','2026-03-02','delivered','F/one','X1','B3',-1,'1','RSUD X','2026-03-02 09:30:59'), ('ACH','2026-03-02','received','P/1','X1','B3',5,'5','SUPPLIER','2026-03-02 16:00')`);
+    const moves = (await trace(pool, "all")).batches.find((b) => b.no === "B3")!.moves;
+    expect(moves.map((m) => [m.doc, m.time])).toEqual([["P/1", "16:00"], ["F/one", "09:30"], ["F/two", "14:05"], ["F/late", undefined]]);
+  });
+
+  it("follows a delivery note to Amplas through Medan's books", async () => {
+    const moves = (await trace(pool, "all")).batches.find((b) => b.no === "B2")!.moves;
+    expect(moves.map((m) => [m.from, m.to, m.qty, m.arrived])).toEqual([["ACH", "AMP", 6, "2026-02-03"], ["ACH", "AMP", 1, "2026-02-06"], ["ACH", "MDN", 2, "2026-02-08"]]);
+  });
+
+  it("takes a receipt under another number for the delivery note with the same goods, once", async () => {
+    await pool.query(`insert into transaction_movement (branch_id, movement_date, movement_type, document_no, product_id, batch_id, expiry_date, movement_qty, partner_name, partner_branch_id) values
+      ('MDN','2026-04-01','transfer_out','SJ/9','X1','C1','2030-01-31',-5,'ALEXA BALI','DPS'), ('MDN','2026-04-01','transfer_out','SJ/9','X1','C2','2030-01-31',-7,'ALEXA BALI','DPS'),
+      ('DPS','2026-04-03','received','JAKARTA-1','X1','C1 / 01-2030','2030-01-01',5,'JKT-IDR',null), ('DPS','2026-04-03','received','JAKARTA-1','X1','C2 ( JAN 30 )','2030-01-31',7,'JKT-IDR',null),
+      ('MDN','2026-04-01','transfer_out','SJ/10','X1','C3','2030-01-31',-4,'ALEXA BALI','DPS'), ('DPS','2026-04-02','received','P/7','X1','C3','2030-01-31',4,'A SUPPLIER',null), -- bought, not ours
+      ('MDN','2026-04-01','transfer_out','SJ/11','X1','C4','2030-01-31',-3,'ALEXA BALI','DPS'), ('DPS','2026-04-02','transfer_in','A','X1','C4','2030-01-31',3,'MDN-IDR','MDN'), ('DPS','2026-04-03','transfer_in','B','X1','C4','2030-01-31',3,'MDN-IDR','MDN')`); // either could be it
+    const t = await trace(pool, "all"), of = (no: string) => t.batches.find((b) => b.no === no)!.moves.map((m) => [m.kind, m.qty, m.arrived, m.booked, m.unbooked]);
+    expect(of("C1")).toEqual([["transferred", 5, "2026-04-03", "JAKARTA-1", undefined]]);
+    expect(of("C2")).toEqual([["transferred", 7, "2026-04-03", "JAKARTA-1", undefined]]);
+    expect(of("C3")).toEqual([["transferred", 4, undefined, undefined, true], ["received", 4, undefined, undefined, undefined]]);
+    expect(of("C4")).toEqual([["transferred", 3, undefined, undefined, true]]);
+  });
+
+  it("joins batch names that differ by the expiry only when the expiry agrees", async () => {
+    await pool.query(`insert into transaction_inventory values ('ACH','X1','D1','2030-01-31',2), ('MDN','X1','D1 / 01-2030','2030-01-01',3), ('DPS','X1','D1 (JAN 30)','2030-01-30',4), ('DPS','X1','D1 ( MAR 32 )','2032-03-31',9), ('DPS','X1','D1 (RUSAK)','2030-01-31',1)`);
+    const d = (await trace(pool, "all")).batches.filter((b) => b.no.startsWith("D1")).map((b) => [b.no, b.recorded]);
+    expect(Object.fromEntries(d)).toEqual({ D1: { ACH: 2, MDN: 3, DPS: 4 }, "D1 ( MAR 32 )": { DPS: 9 }, "D1 (RUSAK)": { DPS: 1 } });
+  });
+
+  it("gives a person only their branches, and nothing without any", async () => {
+    const t = await trace(pool, ["ACH"]);
+    expect(t.batches.flatMap((b) => b.moves).every((m) => m.from === "ACH" || m.to === "ACH")).toBe(true);
+    expect(t.batches.flatMap((b) => [...Object.keys(b.stock!), ...Object.keys(b.recorded)]).every((id) => id === "ACH")).toBe(true);
+    expect((await trace(pool, [])).batches).toEqual([]);
   });
 });

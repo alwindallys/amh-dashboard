@@ -1,4 +1,4 @@
-// The illustrated look: places as small buildings drawn in flat shapes, standing on 0,0: a warehouse with an office for a branch, and one shape per outlet category. trace.css turns --roof red for recalled or expired stock.
+// Places as small buildings drawn in flat shapes, standing on 0,0: a warehouse with an office for a branch, and one shape per outlet category. trace.css turns --roof red for recalled stock.
 import type { Shape } from "./icons";
 
 type P3 = [x: number, y: number, z: number];
@@ -26,13 +26,17 @@ const wholesaler = box(-22, 22, -13, 13, 0, 13, [roof("#b57b42"), "#eddcbd", "#c
   + [-14, -2, 10].map((x) => box(x - 3, x + 3, -6, 3, 13, 2.4, ["#d5dae2", "#aab3c0", "#8b95a4"])).join("") + [-19, -8].map((x) => left("#5f7594", 13, x, x + 9, 0, 8.5)).join("")
   + crate(4.5, 0) + crate(12.5, 0) + crate(8.5, 6.5); // back to front, or a box covers the one before it
 
+// a plain house for a customer of no category
+const other = box(-11, 11, -10, 10, 0, 15, [roof("#9aa1ad"), "#f4f4f5", "#d4d7dd"]) + left("#7d8592", 10, -3, 3, 0, 8) + right("#a9b4c4", 11, -6, 6, 5, 5);
+
 // the dark outline is the same drawing behind itself, in one color and slightly thicker; it keeps light walls readable on the streets
 const outlined = (ground: string, art: string) => ground + art.replace(/style="[^"]*" stroke-width="\.7"/g, 'fill="#23273a" stroke="#23273a" stroke-width="3.4"') + art;
 // art, then how far it reaches from its spot: to each side, up and down
 const ART: Record<Shape, [string, number, number, number]> = {
   Branch: [outlined(shade(23, 14), branch), 34, 39, 24], Hospital: [outlined(shade(12, 11), hospital), 22, 44, 14], Clinic: [outlined(shade(14, 11), clinic), 26, 30, 15],
   "Retail pharmacy": [outlined(shade(11, 10), pharmacy), 26, 30, 13], Wholesaler: [outlined(shade(22, 13), wholesaler), 32, 33, 23],
+  Other: [outlined(shade(11, 10), other), 24, 28, 13],
 };
 export const building = (k: Shape) => { const [art, w, u, d] = ART[k]; return `<svg class="t-bld" viewBox="${-w} ${-u} ${2 * w} ${u + d}" aria-hidden="true">${art}</svg>`; };
-// size on the map in px; outlets are drawn smaller, so a branch leads
-export const buildingReach = (k: Shape) => ART[k].slice(1).map((v) => Math.round((v as number) * (k === "Branch" ? 0.87 : 0.75)));
+// how far a building reaches from its spot on the map in px (to each side, up, down); outlets are drawn smaller, so a branch leads
+export const reach = (k: Shape) => ART[k].slice(1).map((v) => Math.round((v as number) * (k === "Branch" ? 0.87 : 0.75)));

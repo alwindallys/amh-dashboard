@@ -1,13 +1,17 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createHash, randomBytes } from "node:crypto";
 import type { Pool } from "pg";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 import * as pages from "./pages.ts";
+import { trace, type Scope } from "./trace.ts";
 import { HttpError, type User } from "./pages.ts";
 
 export type Config = {
   origins: string[]; // exact browser origins allowed to call the API with cookies (amh, and the dev shell)
   admins: string[]; // subs of people who may publish pages to everyone
   devAuth: boolean; // shortcut: sign-in is a name form, for development only; real sign-in is authentik (ADR-001) and is not built yet
+  data?: Pool; // the nightly load's tables, read only (ADR-002)
   secure: boolean; // Secure cookies, on whenever the server is served over HTTPS
 };
 
@@ -94,6 +98,13 @@ export function createApp(pool: Pool, cfg: Config) {
     if (path === "/api/logout" && method === "POST") {
       await pool.query("delete from sessions where sub = $1", [u.sub]);
       return send(res, 204, undefined, { "set-cookie": `${COOKIE}=; HttpOnly; Path=/; Max-Age=0` });
+    }
+    if (path === "/api/trace" && method === "GET") {
+      if (!cfg.data) throw new HttpError(404);
+      const scope: Scope = cfg.devAuth ? "all" : []; // shortcut: nobody's branches are known yet, so outside development everyone gets nothing; read them from amh when it sends them
+      const body = await promisify(gzip)(JSON.stringify(await trace(cfg.data, scope)));
+      res.writeHead(200, { "cache-control": "no-store", "content-type": "application/json", "content-encoding": "gzip" });
+      return res.end(body);
     }
     if (path === "/api/pages" && method === "GET") return send(res, 200, await pages.list(pool, u));
     if (path === "/api/pages" && method === "POST") {

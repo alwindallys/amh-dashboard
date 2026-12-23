@@ -1,29 +1,30 @@
 // The Trace screen: a read-only map of what moved. Activity level (a day's movements) and batch level (one batch's whole life), chosen by the route:
 // /trace, /trace/batch/<id>, /trace/place/<id>. The map owns the page; the cards float over it. Map drawing lives in map.ts, what is shown in model.ts.
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import type { RemoteContext } from "../contract";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
-import { onHand, traceSample, type Kind, type Status } from "../library/port/traceabilitySample";
+import { onHand, type Batch, type Kind, type Status } from "../library/port/traceabilitySample";
+import { request } from "../api";
+import { API } from "../home/store";
 import { reduced } from "../app/dash";
-import { KEY, read, write } from "../app/pages";
-import { Ic, KIND_ICON, LOOKS, PlaceIcon, shapeOf, SHAPES, STATUS_ICON, type IconName, type Look } from "./icons";
+import { swatch } from "./comet";
+import { Ic, KIND_ICON, PlaceIcon, shapeOf, SHAPES, STATUS_ICON, type IconName } from "./icons";
 import { TraceMap, type Layers } from "./map";
 import {
-  addDay, dayFull, dayLabel, daysFrom, dayShort, derive, find as findHits, fmtDay, indexOf, inHubCount, KIND_LABEL, KINDS, lifeRows, MONTHS, onMap, parseDay, placeName, placeType, productName, route as routeName,
-  STATUSES, stockTotal, today, transit, transitTotal, weekdayLong, type Hit, type Index, type Row,
+  addDay, byPlace, dayFull, dayLabel, daysFrom, dayShort, daySteps, derive, drawn, find as findHits, fmtDay, indexOf, inHubCount, journey, KIND_LABEL, KINDS, lifeRows, MONTHS, moved, onMap, parseDay, placeName, placesOf, placeType, productName, route as routeName,
+  STATUSES, stockTotal, today, transit, transitBy, transitTotal, weekdayLong, worry, type Hit, type Index, type Row, type Step,
 } from "./model";
 
 const f = (n: number) => n.toLocaleString("en-US");
 const flip = <T,>(s: Set<T>, v: T) => { const n = new Set(s); if (!n.has(v)) n.add(v); else if (n.size > 1) n.delete(v); return n; }; // never empty
-type Play = { ix: Map<string, number>; i: number; n: number; step: number; to: string; was: string | null; tm: number };
+const PLAY_MAX = 40; // a longer life is shown at once: played one by one, hundreds of movements take many minutes
+type Play = { ix: Map<string, number>; i: number; n: number; to: string; qty?: number; time?: string; was?: Row; tm: number; drawn(ids: Set<string>): void };
 
 // ---- small pieces
 // the key's little route: a movement kind in its colour, or in transit (dashed, any colour)
-const Line = ({ k }: { k?: Kind }) => <svg data-k={k} width="22" height="10" aria-hidden="true"><path d="M1 5H14" stroke="currentColor" strokeWidth="2" strokeDasharray={k ? undefined : "4 3"} /><path d="M14 1.5 21 5 14 8.5z" fill="currentColor" /></svg>;
 const Chip = ({ icon, cls = "", children }: { icon?: IconName; cls?: string; children: ReactNode }) => <span className={"t-lb " + cls}>{icon && <Ic n={icon} s={14} />}{children}</span>;
-const StatusChip = ({ s }: { s: Status }) => <Chip icon={STATUS_ICON[s]} cls={s === "Expired" ? "warn" : s === "Recalled" ? "bad" : ""}>{s}</Chip>;
+const StatusChip = ({ b }: { b: Batch }) => { const n = b.status === "Expiring" ? daysFrom(today(), b.expiry!) : -1; return <Chip icon={STATUS_ICON[b.status]} cls={worry(b) ? "bad" : ""}>{n < 0 ? b.status : n === 0 ? "Expires today" : `${n} day${n === 1 ? "" : "s"} left`}</Chip>; };
 const Tile = ({ l, v, sub, cls = "" }: { l: string; v: ReactNode; sub?: string; cls?: string }) => <div className={"t-tile " + cls}><small>{l}</small><b>{v}</b>{sub && <i>{sub}</i>}</div>;
 const Empty = ({ children }: { children: ReactNode }) => <div className="t-empty"><Ic n="none" />{children}</div>;
 const Menu = ({ icon, label, on, children, align = "start" }: { icon: IconName; label?: string; on?: boolean; children: ReactNode; align?: "start" | "end" }) => (
@@ -35,7 +36,7 @@ const Menu = ({ icon, label, on, children, align = "start" }: { icon: IconName; 
 const Count = ({ n }: { n: number }) => <span className="ml-auto pl-4 text-xs text-muted-foreground tabular-nums">{n}</span>;
 const keep = (e: Event) => e.preventDefault(); // multi-choice menus stay open
 
-// ---- the day control, in amh's header
+// ---- the day control, on the map's toolbar
 function DateCtl({ x, day, yest, setDay }: { x: Index; day: string; yest: string; setDay: (s: string) => void }) {
   const [open, setOpen] = useState(false), [cm, setCm] = useState({ y: 2026, m: 0 }), [txt, setTxt] = useState(""), [bad, setBad] = useState(false);
   useEffect(() => { if (open) { setCm({ y: +day.slice(0, 4), m: +day.slice(5, 7) - 1 }); setTxt(fmtDay(day)); setBad(false); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -77,24 +78,44 @@ function DateCtl({ x, day, yest, setDay }: { x: Index; day: string; yest: string
   );
 }
 
+// the movements, read once for as long as the app is open
+const loads = new WeakMap<AbortSignal, Promise<Index>>();
 export default function Trace({ context }: { context: RemoteContext }) {
+  const [x, setX] = useState<Index | null>(null), [failed, setFailed] = useState(false), [tries, setTries] = useState(0);
+  useEffect(() => {
+    let live = true; setFailed(false);
+    const load = loads.get(context.signal) ?? request(context, API + "/api/trace", { credentials: "include" }).then((r) => r.json()).then(indexOf);
+    loads.set(context.signal, load);
+    load.then((v) => live && setX(v), () => { loads.delete(context.signal); if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [tries]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (x) return <Screen context={context} x={x} />;
+  return (
+    <div className="t-root"><section className="t-stage" aria-label="Trace map">
+      <div className="t-fl t-glass t-state" role={failed ? "alert" : "status"}>
+        {failed ? <><div className="t-t"><Ic n="alert" />The movements could not load</div><button type="button" className="t-btn2" onClick={() => setTries(tries + 1)}>Try again</button></>
+          : <><div className="t-t">Loading the movements</div><div className="t-skel" style={{ width: 200 }} /><div className="t-skel" style={{ width: 140 }} /></>}
+      </div>
+    </section></div>
+  );
+}
+
+function Screen({ context, x }: { context: RemoteContext; x: Index }) {
   const { navigate, breadcrumbs, signal } = context;
-  const x = useMemo(() => indexOf(traceSample()), []);
   const yest = addDay(today(), -1);
   const [day, setDayRaw] = useState(() => (yest < x.first ? x.first : yest > x.last ? x.last : yest));
   const [kinds, setKinds] = useState<Set<Kind>>(() => new Set(KINDS)), [stat, setStat] = useState<Set<Status>>(() => new Set(STATUSES)), [hub, setHub] = useState<string | null>(null);
-  const [look, setLook] = useState<Look>(() => { const v = read(KEY.traceLook); return v && Object.hasOwn(LOOKS, v) ? (v as Look) : "illustrated"; });
   const [lay, setLay] = useState<Layers>({ flows: true, names: true, geo: true }), [leftOpen, setLeftOpen] = useState(false), [tab, setTab] = useState<"life" | "hold">("life");
-  const [sel, setSel] = useState<string | null>(null), [hov, setHov] = useState<string | null>(null), [q, setQ] = useState(""), [fi, setFi] = useState(0), [zoom, setZoom] = useState(100);
+  const [sel, setSel] = useState<string | null>(null), [hov, setHov] = useState<string | null>(null), [spot, setSpot] = useState<string | null>(null), /* a place picked in an open batch */ [q, setQ] = useState(""), [fi, setFi] = useState(0), [zoom, setZoom] = useState(100);
   const [land, setLand] = useState<string | null>(null), [failed, setFailed] = useState(0), [tries, setTries] = useState(0), [ready, setReady] = useState(false), [, bump] = useReducer((n: number) => n + 1, 0);
-  const stage = useRef<HTMLElement>(null), chart = useRef<HTMLDivElement>(null), ov = useRef<HTMLDivElement>(null), tip = useRef<HTMLDivElement>(null), rbody = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLElement>(null), chart = useRef<HTMLDivElement>(null), ov = useRef<HTMLDivElement>(null), tip = useRef<HTMLDivElement>(null), rbody = useRef<HTMLDivElement>(null), lbody = useRef<HTMLDivElement>(null);
   const map = useRef<TraceMap | null>(null), pl = useRef<Play | null>(null), L = useRef<{ sel: string | null }>({ sel });
   L.current.sel = sel;
 
   // route: /trace  /trace/batch/<id>  /trace/place/<id>
   const seg = context.route.split(/[?#]/)[0].split("/").filter(Boolean);
   const bid = seg[1] === "batch" && x.batch.has(seg[2]) ? seg[2] : null, plc = seg[1] === "place" && onMap(x, seg[2]) ? seg[2] : null;
-  const s = derive(x, { day, hub, kinds, stat, plc, bid }), b = s.b, p = pl.current;
+  const s = useMemo(() => derive(x, { day, hub, kinds, stat, plc, bid }), [x, day, hub, kinds, stat, plc, bid]), steps = useMemo(() => daySteps(x, s.list), [x, s]), b = s.b, p = pl.current;
   const leftShown = !bid && !plc && leftOpen, rightShown = !!(bid || plc);
   const hits = useMemo(() => findHits(x, q), [x, q]), fiAt = Math.min(fi, Math.max(0, hits.length - 1));
 
@@ -107,41 +128,50 @@ export default function Trace({ context }: { context: RemoteContext }) {
   useEffect(() => {
     if (!land || !chart.current || !ov.current || !tip.current || !stage.current) return;
     const m = new TraceMap({ chart: chart.current, ov: ov.current, tip: tip.current, stage: stage.current }, land, {
-      openPlace: (id) => navigate(`/trace/place/${id}`), openBatch: (bi, mi) => openBatchRef.current(bi, mi), roamed: () => stopPlay(), zoomed: setZoom,
-    }, look);
+      openPlace: (id) => navigate(`/trace/place/${id}`), openBatch: (bi, mi) => openBatchRef.current(bi, mi), roamed: () => stopPlay(), drawn: (ids) => pl.current?.drawn(ids), zoomed: setZoom,
+    });
     map.current = m; setReady(true);
     return () => { m.dispose(); map.current = null; setReady(false); };
   }, [land]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const h = () => stopPlay(false); signal.addEventListener("abort", h); return () => signal.removeEventListener("abort", h); }, [signal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- the map follows what is shown; first of these effects, as the ones below aim the camera at what it holds
-  const view = { index: x, rows: s.list, held: s.held, batch: b, plc, hov, sel, play: p && { i: p.i, n: p.n, step: p.step, to: p.to, ix: p.ix }, lay, look, left: leftShown, right: rightShown };
-  useEffect(() => { map.current?.set(view); });
+  const view = { index: x, rows: s.list, held: s.held, batch: b, plc: plc ?? spot, hov: p ? null : hov, sel, play: p && { i: p.i, n: p.n, to: p.to, ix: p.ix, qty: p.qty, time: p.time }, lay, left: leftShown, right: rightShown };
+  useEffect(() => { map.current?.set(view); }, [ready, s, plc, spot, hov, sel, p, p?.n, lay, leftShown, rightShown]); // eslint-disable-line react-hooks/exhaustive-deps -- not for the zoom percentage, which changes with every frame of a camera move
 
-  // ---- playing a batch: its movements in date order, one at a time (about six seconds in all); the page shows what has happened so far
-  function stopPlay(restore = true) { const c = pl.current; if (!c) return; clearTimeout(c.tm); pl.current = null; if (restore) { setSel(c.was); } bump(); }
-  function startPlay(bt: NonNullable<typeof b>) {
-    const ch = lifeRows(bt), c: Play = { ix: new Map(ch.map((r, i) => [r.id, i])), i: -1, n: 0, step: Math.max(120, Math.min(900, 6000 / ch.length)), to: "", was: L.current.sel, tm: 0 };
-    pl.current = c; setSel(null); setHov(null); setTab("life"); map.current?.flyHome();
-    const go = () => {
+  // ---- playing a batch or a day: its movements in order, one at a time, each lasting until its line has been drawn; the page shows what has happened so far
+  function stopPlay(restore = true) { const c = pl.current; if (!c) return; clearTimeout(c.tm); pl.current = null; if (restore) setSel(null); bump(); }
+  const showRow = (r: Row) => { setSel(r.id); map.current?.flyToRow(r); };
+  const plays = (bt: NonNullable<typeof b>) => { const n = lifeRows(bt).filter((r) => drawn(x, r)).length; return !reduced() && n > 1 && n <= PLAY_MAX; };
+  function startPlay(bt: NonNullable<typeof b>) { // a movement that was picked is shown again at the end
+    let at = 0; // one that is not on the map takes the place of the next that is
+    const ch = lifeRows(bt).filter((r) => drawn(x, r)); setTab("life");
+    run(ch.map((row) => ({ row })), new Map(journey(bt).map((r) => [r.id, drawn(x, r) ? at++ : at])), ch.find((r) => r.id === L.current.sel));
+  }
+  function run(steps: Step[], ix: Play["ix"], was?: Row) {
+    const c: Play = { ix, i: -1, n: 0, to: "", time: steps[0].time, was, tm: 0, drawn: (ids) => { const r = steps[c.i]?.row; if (r && ids.has(r.id)) next(300); } }; // a beat to see it arrive
+    const next = (ms: number) => { clearTimeout(c.tm); c.tm = window.setTimeout(go, ms); };
+    pl.current = c; setSel(null); setHov(null); setSpot(null); bump();
+    const go = () => { // the camera first, where the line would not show from here; then the step
       if (pl.current !== c) return;
-      if (++c.i >= ch.length) { pl.current = null; setSel(c.was); const r = ch.find((r) => r.id === c.was); if (r) map.current?.flyToRow(r); bump(); return; }
-      const r = ch[c.i]; setSel(r.id); c.n++; c.to = r.m.to; bump(); c.tm = window.setTimeout(go, c.step);
+      const st = steps[c.i + 1]; if (!st) { stopPlay(); if (c.was) showRow(c.was); else map.current?.flyHome(); return; }
+      const { row } = st, fly = (row ? map.current?.flyToStep(row) : map.current?.flyHome()) ?? 0;
+      c.tm = window.setTimeout(() => { if (pl.current !== c) return; c.i++; setSel(row?.id ?? null); c.n++; c.to = row?.m.to ?? ""; c.qty = st.qty; c.time = st.time; bump(); next(lay.flows ? 4000 : 1400); }, Math.max(c.i < 0 ? 260 : 0, fly)); // the wait is only for a line that never reports, such as with movements hidden; the first step lets the old lines fade out, so its own is drawn again
     };
     go();
   }
-  // the batch opens: play it once (the replay button plays it again), or go to the movement that was asked for
+  // the batch opens: play it once (the replay button plays it again), then go to the movement that was asked for
   useEffect(() => {
     if (!ready) return;
-    if (!bid) { setSel(null); setHov(null); return; }
-    const bt = x.batch.get(bid)!, mid = L.current.sel; setTab("life"); setHov(null);
-    if (!reduced() && lifeRows(bt).length > 1) startPlay(bt);
-    else { const r = lifeRows(bt).find((r) => r.id === mid); if (r) map.current?.flyToRow(r); else map.current?.flyHome(); }
+    setSpot(null); if (!bid) { setSel(null); setHov(null); return; }
+    const bt = x.batch.get(bid)!, asked = lifeRows(bt).find((r) => r.id === L.current.sel); setTab("life"); setHov(null);
+    if (plays(bt)) startPlay(bt); else if (asked) map.current?.flyToRow(asked); else map.current?.flyHome();
     return () => stopPlay(false);
   }, [bid, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { if (ready && !bid) map.current?.flyHome(true); }, [ready, day, hub, plc, leftShown, bid]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ready && !bid) map.current?.flyHome(true); return () => stopPlay(); }, [ready, day, hub, plc, leftShown, bid]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (p) rbody.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" }); }, [sel]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (p) [...lbody.current?.querySelectorAll('[aria-current]') ?? []].at(-1)?.scrollIntoView({ block: "nearest" }); }, [p?.i]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const last = b ? `${productName(x, b)} · ${b.no}` : plc ? placeName(x, plc) : "";
     breadcrumbs([{ label: "Trace", route: "/trace" }, ...(last ? [{ label: last, route: b ? `/trace/batch/${b.id}` : `/trace/place/${plc}` }] : [])]);
@@ -149,7 +179,7 @@ export default function Trace({ context }: { context: RemoteContext }) {
 
   // ---- actions
   function openBatch(id: string, mid: string | null = null, d?: string) {
-    if (d) setDayRaw(d); setQ(""); setSel(mid);
+    if (d) setDayRaw(d); setQ(""); setSel(mid); setSpot(null);
     const r = bid === id && mid ? lifeRows(x.batch.get(id)!).find((r) => r.id === mid) : null;
     if (r) { stopPlay(false); map.current?.flyToRow(r); } else navigate(`/trace/batch/${id}`);
   }
@@ -162,19 +192,21 @@ export default function Trace({ context }: { context: RemoteContext }) {
     document.addEventListener("keydown", k);
     return () => document.removeEventListener("keydown", k);
   }, [bid, plc, navigate]);
-  const setDay = (d: string) => { setDayRaw(d < x.first ? x.first : d > x.last ? x.last : d); if (bid || plc) home(); };
-  const filter = (f: () => void) => { f(); if (bid || plc) home(); };
-  const pickRow = (r: Row) => { const on = sel !== r.id; setSel(on ? r.id : null); if (on) map.current?.flyToRow(r); };
+  const setDay = (d: string) => { setDayRaw(d < x.first ? x.first : d > x.last ? x.last : d); if (plc) home(); };
+  const filter = (f: () => void) => { f(); if (plc) home(); };
+  const pickRow = (r: Row) => { const on = sel !== r.id; setSpot(null); setSel(on ? r.id : null); if (on) map.current?.flyToRow(r); else map.current?.flyHome(); };
+  const pickSpot = (id: string) => { const to = spot === id ? null : id; setSel(null); setSpot(to); map.current?.set({ ...view, sel: null, plc: to }); map.current?.flyHome(!!to); }; // the map first, as the camera aims at what it holds
   const goHit = (h: Hit) => { setQ(""); h.open.bid ? openBatch(h.open.bid, h.open.mid ?? null, h.open.day) : navigate(`/trace/place/${h.open.plc}`); };
   const hover = (id: string | null) => ({ onMouseEnter: () => setHov(id), onMouseLeave: () => setHov(null), onFocus: () => setHov(id), onBlur: () => setHov(null) });
   const clearAll = () => { setKinds(new Set(KINDS)); setStat(new Set(STATUSES)); setHub(null); if (plc) home(); };
-  const halt = () => { if (pl.current) stopPlay(); };
+  // a click or key skips to the end; one on a button does what that button says instead
+  const halt = (t: EventTarget, key?: string) => { const c = pl.current; if (!c || ((t as Element).closest("[data-play]") && [undefined, "Enter", " "].includes(key))) return; /* the day's own button stops it by itself */ stopPlay(); if (c.was && !(t as Element).closest("button")) showRow(c.was); };
 
   // ---- rows
   const Act = ({ r }: { r: Row }) => (
-    <button type="button" key={r.id} className="t-item" {...hover(r.id)} onClick={() => openBatch(r.b.id, r.id)}>
-      <div className="t-l1"><span className="t-el" title={productName(x, r.b)}>{productName(x, r.b)}</span><span className="t-rr">{r.b.status !== "Active" && <StatusChip s={r.b.status} />}<span className="t-q">{f(r.m.qty)}</span></span></div>
-      <div className="t-l2"><span className="t-el" title={routeName(x, r.m)}>{r.b.no} · {routeName(x, r.m)}</span><span className="t-chips">{transit(r.m) && <Chip icon="swap" cls="t-dash">In transit</Chip>}<Chip icon={KIND_ICON[r.m.kind]}>{KIND_LABEL[r.m.kind]}</Chip></span></div>
+    <button type="button" key={r.id} className={"t-item" + (p && p.ix.get(r.id)! > p.i ? " fut" : "")} aria-current={p?.ix.get(r.id) === p?.i && p?.time ? "step" : undefined} {...hover(r.id)} onClick={() => openBatchRef.current(r.b.id, r.id)}>
+      <div className="t-l1"><span className="t-el" title={productName(x, r.b)}>{productName(x, r.b)}</span><span className="t-rr">{r.b.status !== "Active" && <StatusChip b={r.b} />}<span className="t-q">{f(r.m.qty)}</span></span></div>
+      <div className="t-l2"><span className="t-el" title={routeName(x, r.m)}>{r.m.time && `${r.m.time} · `}{r.b.no} · {routeName(x, r.m)}</span><span className="t-chips">{transit(r.m) && <Chip icon="swap" cls="t-dash">In transit</Chip>}<Chip icon={KIND_ICON[r.m.kind]}>{KIND_LABEL[r.m.kind]}</Chip></span></div>
     </button>
   );
   const Life = ({ r }: { r: Row }) => {
@@ -183,73 +215,80 @@ export default function Trace({ context }: { context: RemoteContext }) {
       <button type="button" key={r.id} className={"t-item t-tli" + (tr ? " tr" : "") + (fut ? " fut" : "")} aria-pressed={sel === r.id} {...hover(r.id)} onClick={() => pickRow(r)}>
         <span className="t-tn" aria-hidden="true"><Ic n={KIND_ICON[m.kind]} s={14} /></span>
         <div className="t-l1"><span className="t-el" title={routeName(x, m)}>{routeName(x, m)}</span><span className="t-q">{f(m.qty)}</span></div>
-        <div className="t-l2"><span className="t-el">{KIND_LABEL[m.kind]} · {dayFull(m.day)} · {m.doc}{m.arrived ? ` · arrived ${dayShort(m.arrived)}` : ""}</span>{tr && <Chip icon="swap" cls="t-dash">In transit</Chip>}</div>
+        <div className="t-l2"><span className="t-el">{KIND_LABEL[m.kind]} · {dayFull(m.day)}{m.time && `, ${m.time}`}{m.doc && ` · ${m.doc}`}{m.booked ? "" : m.arrived ? ` · arrived ${dayShort(m.arrived)}` : m.unbooked ? " · no receipt found" : ""}</span>{tr && <Chip icon="swap" cls="t-dash">In transit</Chip>}</div>
+        {m.booked && <div className="t-l2"><span className="t-el">Arrived {dayShort(m.arrived!)}, booked as {m.booked}</span></div>}
       </button>
     );
   };
-  const hold = (bt: NonNullable<typeof b>) => {
-    const h = onHand(bt), ids = [...new Set([...Object.keys(h), ...Object.keys(bt.recorded)])].filter((i) => h[i] || bt.recorded[i]), tr = bt.moves.filter(transit);
+  const hold = (bt: NonNullable<typeof b>) => { // what is on its way stands under the place it is going to, and the rows that are not its ends step back, as on the map
+    const h = onHand(bt), tr = lifeRows(bt).filter((r) => transit(r.m)), way = tr.find((r) => r.id === (hov ?? sel));
+    const ids = [...new Set([...Object.keys(h), ...Object.keys(bt.recorded)].filter((i) => h[i] || bt.recorded[i]).concat(tr.flatMap((r) => [r.m.from, r.m.to])))];
     return (
       <>
         <div className="t-gtl"><span>On hand</span></div>
-        {ids.map((i) => { const bad = (h[i] ?? 0) !== (bt.recorded[i] ?? 0); return <div key={i} className="t-row"><span className="t-nm"><PlaceIcon of={shapeOf(x.place.get(i)!)} look={look} /><span className="t-el">{placeName(x, i)}</span></span><span className="t-rr">{bad && <Chip icon="alert" cls="warn">Recorded {f(bt.recorded[i] ?? 0)}</Chip>}<span className="t-num">{f(h[i] ?? 0)}</span></span></div>; })}
-        {tr.map((m, i) => <div key={i} className="t-row"><span className="t-nm"><Ic n="swap" /><span className="t-el">In transit to {placeName(x, m.to)}</span></span><span className="t-num">{f(m.qty)}</span></div>)}
-        {!ids.length && !tr.length && <Empty>Nothing on hand</Empty>}
+        {ids.map((i) => { const bad = (h[i] ?? 0) !== (bt.recorded[i] ?? 0); return (
+          <div key={i}>
+            <button type="button" className="t-item t-row" aria-pressed={spot === i} data-off={(way && way.m.from !== i && way.m.to !== i) || undefined} disabled={!onMap(x, i)} onClick={() => pickSpot(i)}><span className="t-nm"><PlaceIcon of={shapeOf(x.place.get(i)!)} /><span className="t-el">{placeName(x, i)}</span></span><span className="t-rr">{bad && <Chip icon="alert" cls="warn">Recorded {f(bt.recorded[i] ?? 0)}</Chip>}<span className="t-num">{f(h[i] ?? 0)}</span></span></button>
+            {tr.filter((r) => r.m.to === i).map((r) => <button type="button" key={r.id} className="t-item t-row t-way" aria-pressed={sel === r.id} data-off={(way && way !== r) || undefined} disabled={!drawn(x, r)} {...hover(r.id)} onClick={() => pickRow(r)}><span className="t-el">From {placeName(x, r.m.from)} · {dayShort(r.m.day)}</span><span className="t-rr"><Chip icon="swap" cls="t-dash">In transit</Chip><span className="t-num">{f(r.m.qty)}</span></span></button>)}
+          </div>); })}
+        {!ids.length && <Empty>Nothing on hand</Empty>}
       </>
     );
   };
+
+  // hundreds of rows, of which a step changes a few: each is kept as it was drawn while gone, current or still to come, so the camera and the line never wait for the list
+  const kept = useMemo(() => new Map<string, ReactNode>(), [s]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dayRow = (r: Row) => { const k = `${r.id} ${p ? Math.sign(p.ix.get(r.id)! - p.i) : ""}`; if (!kept.has(k)) kept.set(k, Act({ r })); return kept.get(k); };
 
   // ---- cards
   const left = !bid && !plc && (leftOpen ? (
     <div className="t-fl t-glass t-card t-lc">
       <div className="t-hd">
-        <div className="t-hrow"><div><div className="t-ttl">{weekdayLong(day)} {dayShort(day)}</div><div className="t-mut" role="status">{s.list.length} movement{s.list.length === 1 ? "" : "s"}{weekdayLong(day) === "Sunday" ? " · Sunday" : ""}</div></div><button type="button" className="icon-btn" aria-label="Hide activity" onClick={() => setLeftOpen(false)}><Ic n="left" /></button></div>
+        <div className="t-hrow">{p ? <div><div className="t-ttl t-num">{p.time ?? "No time recorded"}</div><div className="t-mut t-num">{dayShort(day)} · {s.list.filter((r) => p.ix.get(r.id)! <= p.i).length} of {s.list.length} movements</div></div> : <div><div className="t-ttl">{weekdayLong(day)} {dayShort(day)}</div><div className="t-mut" role="status">{s.list.length} movement{s.list.length === 1 ? "" : "s"}{weekdayLong(day) === "Sunday" ? " · Sunday" : ""}{s.list.some((r) => r.m.time) && " · times as entered"}</div></div>}<span className="flex gap-0.5">{!reduced() && steps.steps.length > 1 && <button type="button" className="icon-btn" data-play aria-label={p ? "Stop" : "Play the day"} onClick={() => { if (p) stopPlay(); else run(steps.steps, steps.ix); }}><Ic n={p ? "stop" : "play"} /></button>}<button type="button" className="icon-btn" aria-label="Hide activity" onClick={() => setLeftOpen(false)}><Ic n="left" /></button></span></div>
         <div className="t-kk" role="group" aria-label="Movement kinds">{KINDS.map((k) => <button key={k} type="button" className="t-kb" aria-pressed={kinds.has(k)} onClick={() => setKinds(flip(kinds, k))}><Ic n={KIND_ICON[k]} s={14} />{KIND_LABEL[k]}<b>{s.counts[k]}</b></button>)}</div>
       </div>
-      <div className="t-bd">{s.list.length ? s.list.map((r) => Act({ r })) : <><Empty>No movements</Empty>{(kinds.size < KINDS.length || hub || stat.size < 3) && <div className="px-2"><button type="button" className="t-btn2" onClick={clearAll}>Clear filters</button></div>}</>}</div>
+      <div className="t-bd" ref={lbody}>{s.list.length ? s.list.map(dayRow) : <><Empty>No movements</Empty>{(kinds.size < KINDS.length || hub || stat.size < STATUSES.length) && <div className="px-2"><button type="button" className="t-btn2" onClick={clearAll}>Clear filters</button></div>}</>}</div>
     </div>
   ) : <button type="button" className="t-btn t-fl t-open" onClick={() => setLeftOpen(true)}><Ic n="route" />Activity<b className="t-num">{s.list.length}</b></button>);
 
-  const here = s.held.filter((h) => h.at === plc);
+  const here = s.held.filter((h) => h.at === plc), act = here.filter((h) => worry(h.b)), gone = here.filter((h) => !worry(h.b));
+  const Held = (h: (typeof here)[number]) => <button key={h.b.id} type="button" className="t-item" onClick={() => openBatch(h.b.id)}><div className="t-l1"><span className="t-el" title={productName(x, h.b)}>{productName(x, h.b)}</span><span className="t-q">{f(h.qty)}</span></div><div className="t-l2"><span className="t-el">{h.b.no}</span><StatusChip b={h.b} /></div></button>;
   const right = rightShown && (
     <div className="t-fl t-glass t-card t-rc">
       {b ? (
         <>
           <div className="t-hd">
-            <div className="t-hrow"><span className="t-mut t-sm"><Ic n="box" s={14} /> Batch lifetime</span><span className="flex gap-0.5">{!reduced() && lifeRows(b).length > 1 && <button type="button" className="icon-btn" aria-label="Replay the lifetime" onClick={() => startPlay(b)}><Ic n="refresh" /></button>}<button type="button" className="icon-btn" aria-label="Close" onClick={home}><Ic n="x" /></button></span></div>
+            <div className="t-hrow"><span className="t-mut t-sm"><Ic n="box" s={14} /> Batch lifetime</span><span className="flex gap-0.5">{plays(b) && <button type="button" className="icon-btn" aria-label="Replay the lifetime" onClick={() => startPlay(b)}><Ic n="refresh" /></button>}<button type="button" className="icon-btn" aria-label="Close" onClick={home}><Ic n="x" /></button></span></div>
             <div><div className="t-dt">{productName(x, b)}</div><div className="t-mut">{placeName(x, x.data.products.find((pr) => pr.id === b.product)?.principal ?? "")}</div></div>
-            <div className="t-chips"><Chip>Batch {b.no}</Chip><StatusChip s={b.status} />{b.status !== "Active" && stockTotal(b) > 0 && <Chip icon="alert" cls="warn">{f(stockTotal(b))} on hand</Chip>}</div>
+            <div className="t-chips"><Chip>{b.no === "No batch" ? "No batch number" : `Batch ${b.no}`}</Chip><StatusChip b={b} /></div>
             <div className="t-tiles">
-              <Tile l="On hand" v={f(stockTotal(b))} /><Tile l="In transit" v={f(transitTotal(b))} />
-              <Tile l="Expiry" v={dayFull(b.expiry)} sub={(() => { const n = daysFrom(today(), b.expiry); return n >= 0 ? `in ${f(n)} days` : `${f(-n)} days ago`; })()} cls={b.status === "Expired" ? "warn" : ""} />
+              <Tile l="On hand" v={f(stockTotal(b))} sub={byPlace(x, onHand(b))} cls={"wide" + (worry(b) && stockTotal(b) > 0 ? " warn" : "")} /><Tile l="In transit" v={f(transitTotal(b))} sub={byPlace(x, transitBy(x, b))} />
+              <Tile l="Expiry" v={b.expiry ? dayFull(b.expiry) : "None"} sub={(() => { if (!b.expiry) return "not recorded"; const n = daysFrom(today(), b.expiry); return n >= 0 ? `in ${f(n)} days` : `${f(-n)} days ago`; })()} cls={b.status === "Expiring" ? "bad" : ""} />
             </div>
           </div>
-          <div className="px-3.5 pb-1.5"><div className="seg" role="group" aria-label="Batch view"><button type="button" aria-pressed={tab === "life"} onClick={() => setTab("life")}>Lifetime</button><button type="button" aria-pressed={tab === "hold"} onClick={() => setTab("hold")}>On hand</button></div></div>
-          <div className="t-bd" ref={rbody}>{tab === "life" ? <><div className="t-gtl"><span>{lifeRows(b).length} movements</span><span>Oldest first</span></div>{lifeRows(b).map((r) => Life({ r }))}</> : hold(b)}</div>
+          <div className="px-3.5 pb-1.5"><div className="seg" role="group" aria-label="Batch view"><button type="button" aria-pressed={tab === "life"} onClick={() => { setTab("life"); setSpot(null); }}>Lifetime</button><button type="button" aria-pressed={tab === "hold"} onClick={() => setTab("hold")}>On hand</button></div></div>
+          <div className="t-bd" ref={rbody}>{tab === "life" ? <><div className="t-gtl"><span>{moved(b)}</span><span>Oldest first{journey(b).some((r) => r.m.time) && ", times as entered"}</span></div>{journey(b).map((r) => Life({ r }))}</> : hold(b)}</div>
           <div className="t-ft"><button type="button" className="t-btn2" onClick={home}>Back to {dayShort(day)}</button></div>
         </>
       ) : plc && (
         <>
           <div className="t-hd">
-            <div className="t-hrow"><span className="t-mut t-sm"><PlaceIcon of={shapeOf(x.place.get(plc)!)} look={look} /> {placeType(x.place.get(plc)!)}</span><button type="button" className="icon-btn" aria-label="Close" onClick={home}><Ic n="x" /></button></div>
+            <div className="t-hrow"><span className="t-mut t-sm"><PlaceIcon of={shapeOf(x.place.get(plc)!)} /> {placeType(x.place.get(plc)!)}</span><button type="button" className="icon-btn" aria-label="Close" onClick={home}><Ic n="x" /></button></div>
             <div><div className="t-dt">{placeName(x, plc)}</div><div className="t-mut">{x.place.get(plc)!.city}</div></div>
             <div className="t-tiles"><Tile l="Movements" v={f(s.list.length)} /><Tile l="Batches" v={f(new Set(s.list.map((r) => r.b.id)).size)} /><Tile l="Units in" v={f(s.list.filter((r) => r.m.to === plc).reduce((a, r) => a + r.m.qty, 0))} /><Tile l="Units out" v={f(s.list.filter((r) => r.m.from === plc).reduce((a, r) => a + r.m.qty, 0))} /></div>
           </div>
-          <div className="t-bd" ref={rbody}>{here.length > 0 && <><div className="t-gtl"><span>Needs action</span><span>On hand now</span></div>{here.map((h) => <button key={h.b.id} type="button" className="t-item" onClick={() => openBatch(h.b.id)}><div className="t-l1"><span className="t-el" title={productName(x, h.b)}>{productName(x, h.b)}</span><span className="t-q">{f(h.qty)}</span></div><div className="t-l2"><span className="t-el">{h.b.no}</span><StatusChip s={h.b.status} /></div></button>)}</>}<div className="t-gtl"><span>{s.list.length} movements</span><span>{dayShort(day)}</span></div>{s.list.length ? s.list.map((r) => Act({ r })) : <Empty>No movements</Empty>}</div>
+          <div className="t-bd" ref={rbody}>{act.length > 0 && <><div className="t-gtl"><span>Needs action</span><span>On hand in {placeName(x, plc)}</span></div>{act.map(Held)}</>}<div className="t-gtl"><span>{s.list.length} movements</span><span>{dayShort(day)}</span></div>{s.list.length ? s.list.map((r) => Act({ r })) : <Empty>No movements</Empty>}{gone.length > 0 && <><div className="t-gtl"><span>Expired</span><span>On hand in {placeName(x, plc)}</span></div>{gone.map(Held)}</>}</div>
           <div className="t-ft"><button type="button" className="t-btn2" onClick={home}>All places</button></div>
         </>
       )}
     </div>
   );
 
-  const ctl = <DateCtl x={x} day={day} yest={yest} setDay={setDay} />;
-  const hc = context.header;
   const noData = !x.data.batches.length;
 
   return (
-    <div className="t-root" onPointerDownCapture={halt} onKeyDownCapture={(e) => { if (!["Tab", "Shift", "Control", "Alt", "Meta"].includes(e.key)) halt(); }}>
-      {hc && createPortal(ctl, hc)}
-      <section className="t-stage" ref={stage} data-look={look} aria-label="Trace map">
+    <div className="t-root" onPointerDownCapture={(e) => halt(e.target)} onKeyDownCapture={(e) => { if (!["Tab", "Shift", "Control", "Alt", "Meta"].includes(e.key)) halt(e.target, e.key); }}>
+      <section className="t-stage" ref={stage} aria-label="Trace map">
         <div className="t-chart" ref={chart} />
         <div className="t-ov" ref={ov} aria-label="Places on the map" />
         {/* toolbar */}
@@ -270,13 +309,14 @@ export default function Trace({ context }: { context: RemoteContext }) {
                   <div key={h.t + h.id}>
                     {(i === 0 || hits[i - 1].t !== h.t) && <div className="t-gh">{h.t}</div>}
                     <button type="button" role="option" aria-selected={i === fiAt} className="t-co" data-act={i === fiAt || undefined} onClick={() => goHit(h)}>
-                      {h.t === "Places" ? <PlaceIcon of={shapeOf(x.place.get(h.id)!)} look={look} /> : <Ic n={h.t === "Documents" ? "doc" : "box"} s={14} />}<span className="t-el">{h.a}</span><span className="t-mut t-el">{h.c}</span>
+                      {h.t === "Places" ? <PlaceIcon of={shapeOf(x.place.get(h.id)!)} /> : <Ic n={h.t === "Documents" ? "doc" : "box"} s={14} />}<span className="t-el">{h.a}</span><span className="t-mut t-el">{h.c}</span>
                     </button>
                   </div>
                 ))}
               </div>
             )}
           </div>
+          {!bid && <>{/* a batch shows its whole history, so no filter or day applies */}
           <Menu icon="filter" label={kinds.size === KINDS.length ? "All movements" : kinds.size === 1 ? KIND_LABEL[[...kinds][0]] : `${kinds.size} kinds`} on={kinds.size < KINDS.length}>
             {KINDS.map((k) => <DropdownMenuCheckboxItem key={k} checked={kinds.has(k)} onSelect={keep} onCheckedChange={() => setKinds(flip(kinds, k))}><Ic n={KIND_ICON[k]} s={14} />{KIND_LABEL[k]}<Count n={s.counts[k]} /></DropdownMenuCheckboxItem>)}
             {kinds.size < KINDS.length && <><DropdownMenuSeparator /><DropdownMenuCheckboxItem checked={false} onCheckedChange={() => setKinds(new Set(KINDS))}>Show all</DropdownMenuCheckboxItem></>}
@@ -284,35 +324,32 @@ export default function Trace({ context }: { context: RemoteContext }) {
           <Menu icon="branch" label={hub ? placeName(x, hub) : "All branches"} on={!!hub}>
             <DropdownMenuRadioGroup value={hub ?? "all"} onValueChange={(v) => filter(() => setHub(v === "all" ? null : v))}>
               <DropdownMenuRadioItem value="all">All branches</DropdownMenuRadioItem>
-              {x.data.places.filter((pl2) => pl2.kind === "branch").map((br) => <DropdownMenuRadioItem key={br.id} value={br.id}><Ic n="branch" s={14} />{br.name}<Count n={inHubCount(x, s.dayAll, br.id)} /></DropdownMenuRadioItem>)}
+              {x.data.places.filter((pl2) => pl2.kind === "branch" || pl2.kind === "warehouse").map((br) => <DropdownMenuRadioItem key={br.id} value={br.id}><Ic n="branch" s={14} />{br.name}<Count n={inHubCount(x, s.dayAll, br.id)} /></DropdownMenuRadioItem>)}
             </DropdownMenuRadioGroup>
           </Menu>
-          <Menu icon="ok" label={stat.size === 3 ? "All statuses" : stat.size === 1 ? [...stat][0] : `${stat.size} statuses`} on={stat.size < 3}>
+          <Menu icon="ok" label={stat.size === STATUSES.length ? "All statuses" : stat.size === 1 ? [...stat][0] : `${stat.size} statuses`} on={stat.size < STATUSES.length}>
             {STATUSES.map((st) => <DropdownMenuCheckboxItem key={st} checked={stat.has(st)} onSelect={keep} onCheckedChange={() => filter(() => setStat(flip(stat, st)))}><Ic n={STATUS_ICON[st]} s={14} />{st}</DropdownMenuCheckboxItem>)}
           </Menu>
+          </>}
           <span className="t-sp" />
-          {!hc && ctl}
+          {!bid && <DateCtl x={x} day={day} yest={yest} setDay={setDay} />}
           <Menu icon="layers" align="end">
             {([["flows", "Movements"], ["names", "Place names"], ["geo", "Geography names"]] as const).map(([k, l]) => <DropdownMenuCheckboxItem key={k} checked={lay[k]} onSelect={keep} onCheckedChange={() => setLay({ ...lay, [k]: !lay[k] })}>{l}</DropdownMenuCheckboxItem>)}
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>Map style</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={look} onValueChange={(v) => { setLook(v as Look); write(KEY.traceLook, v); }}>
-              {Object.entries(LOOKS).map(([k, l]) => <DropdownMenuRadioItem key={k} value={k} onSelect={keep}>{l}</DropdownMenuRadioItem>)}
-            </DropdownMenuRadioGroup>
           </Menu>
         </div>
         {left}{right}
         <div className="t-hint">Scroll to zoom · Drag to pan · Select a marker to see its movements</div>
         <div className="t-fl t-glass t-key">
-          {SHAPES.map((k) => <span key={k}><PlaceIcon of={k} look={look} s={14} />{k}</span>)}
-          {KINDS.map((k) => s.list.some((r) => r.m.kind === k) && <span key={k}><Line k={k} />{KIND_LABEL[k]}</span>)}
-          {s.list.some((r) => transit(r.m)) && <span><Line />In transit</span>}{bid && <span><b>Number</b> on hand</span>}
+          {SHAPES.map((k) => (!b || [...placesOf(x, b)].some((i) => shapeOf(x.place.get(i)!) === k)) && <span key={k}><PlaceIcon of={k} />{k}</span>)}
+          {KINDS.map((k) => s.list.some((r) => r.m.kind === k && !transit(r.m)) && <span key={k}><span className="t-sw" data-k={k} dangerouslySetInnerHTML={{ __html: swatch(k) }} />{KIND_LABEL[k]}</span>)}
+          {s.list.some((r) => transit(r.m)) && <span><span className="t-sw" data-k="transferred" dangerouslySetInnerHTML={{ __html: swatch("transferred", true) }} />In transit</span>}
+          {bid && <span><b>Number</b> on hand at that place</span>}
         </div>
         <div className="t-fl t-glass t-zoom">
           <button type="button" className="icon-btn" aria-label="Zoom out" onClick={() => map.current?.zoomBy(0.6)}><Ic n="minus" /></button>
-          <span className="t-ro" aria-live="polite">{zoom}%</span>
+          <span className="t-ro" aria-live="polite">{zoom < 1000 ? `${zoom}%` : `${f(Math.round(zoom / 100))}×`}</span>
           <button type="button" className="icon-btn" aria-label="Zoom in" onClick={() => map.current?.zoomBy(1.6)}><Ic n="plus" /></button>
-          <button type="button" className="icon-btn" aria-label="Fit to the movements" onClick={() => map.current?.flyHome()}><Ic n="fit" /></button>
+          <button type="button" className="icon-btn" aria-label="Fit to the movements" onClick={() => { const r = b && s.list.find((r) => r.id === sel); if (r) map.current?.flyToRow(r); else map.current?.flyHome(); }}><Ic n="fit" /></button>
         </div>
         <div className="t-tip t-glass" ref={tip} hidden />
         {(!land || noData) && (

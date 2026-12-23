@@ -5,7 +5,7 @@ import { DEFAULT, doc, load, type Home, type Page } from "./layout";
 
 // The workspace's pages, kept on the dashboard's own server (ADR-001). Home, Landing and Library read and change them through useHome();
 // every change is saved to the server after a short pause, one page at a time.
-const API: string = import.meta.env.VITE_DASHBOARD_API ?? (import.meta.env.DEV ? "http://127.0.0.1:3101" : "");
+export const API: string = import.meta.env.VITE_DASHBOARD_API ?? (import.meta.env.DEV ? "http://127.0.0.1:3101" : "");
 export const signInUrl = () => `${API}/auth/login?return=${encodeURIComponent(location.href)}`;
 const LEGACY = "amh-dashboard:home"; // the browser-only layout this replaces
 

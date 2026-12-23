@@ -2,25 +2,26 @@
 // Hospitals and principals are real public institutions and companies; the clinics, pharmacies and wholesalers, and all quantities, batches and documents, are invented.
 import { rng, type Mode } from "../../home/data";
 
-export type Kind = "received" | "transferred" | "delivered" | "returned" | "disposed";
-export type PlaceKind = "principal" | "branch" | "outlet" | "disposal";
-// the same four categories as the Workspace (TYPES in src/home/data.ts)
-export type OutletType = "Hospital" | "Clinic" | "Retail pharmacy" | "Wholesaler";
+export type Kind = "opening" | "received" | "transferred" | "delivered" | "returned" | "disposed";
+export type PlaceKind = "principal" | "branch" | "warehouse" | "outlet" | "disposal" | "unmapped"; // unmapped: a customer without a known position, in the lists but not on the map
+// the same four categories as the Workspace (TYPES in src/home/data.ts), and the rest, such as a person or a health office
+export type OutletType = "Hospital" | "Clinic" | "Retail pharmacy" | "Wholesaler" | "Other";
 export type Place = { id: string; name: string; kind: PlaceKind; city: string; lat: number; lng: number; branch?: string; type?: OutletType };
 export type Product = { id: string; name: string; principal: string };
-export type Status = "Active" | "Expired" | "Recalled";
-// day is the sent day; a transfer lands on arrived, and one without it is still in transit
-export type Move = { day: string; kind: Kind; qty: number; from: string; to: string; doc: string; arrived?: string };
-// recorded is the on-hand figure the system holds per branch id; onHand(batch) is what the movements add up to
-export type Batch = { id: string; product: string; no: string; expiry: string; status: Status; recorded: Record<string, number>; moves: Move[] };
+export type Status = "Active" | "Expired" | "Expiring" | "Recalled"; // expiring: within 90 days
+// opening is what a branch already had on the first day of the history, so it has no from and no doc. day is the sent day; a transfer lands on arrived, and one without it is still in transit, unless it was sent so long ago that its receipt was never booked (unbooked). booked is the receipt's own number when the branch typed in another than doc. time is when the document was typed in ("10:42"), only when that was on day itself
+export type Move = { day: string; time?: string; kind: Kind; qty: number; from: string; to: string; doc: string; arrived?: string; booked?: string; unbooked?: boolean };
+// recorded is the on-hand figure the system holds per branch id; onHand(batch) is what the movements add up to, which the server sends as stock because it leaves out adjustments and the like
+export type Batch = { id: string; product: string; no: string; expiry: string | null; status: Status; recorded: Record<string, number>; stock?: Record<string, number>; moves: Move[] };
 export type TraceData = { lastDay: string; places: Place[]; products: Product[]; batches: Batch[] };
 
 export const LAST_DAY = "2026-11-10"; // a Tuesday; Sundays carry no movement, so 2026-11-08 is the quiet day
 // per branch id, so a one-branch slice of the moves still adds up; stock in transit belongs to no branch
 export const onHand = (b: Batch) => {
+  if (b.stock) return b.stock;
   const s: Record<string, number> = {}, add = (id: string, q: number) => (s[id] = (s[id] ?? 0) + q);
   for (const m of b.moves) {
-    if (m.kind === "received" || m.kind === "returned") add(m.to, m.qty);
+    if (m.kind === "opening" || m.kind === "received" || m.kind === "returned") add(m.to, m.qty);
     else add(m.from, -m.qty);
     if (m.arrived) add(m.to, m.qty);
   }
@@ -68,7 +69,7 @@ const PRODUCTS: [string, number][] = [
 ];
 // many mode stocks every product in every pack, so close to 30 products move at one branch on a day
 const PACKS = ["", ", carton of 20", ", carton of 50", ", carton of 100"];
-const PREFIX: Record<Kind, string> = { received: "PO", transferred: "TO", delivered: "DO", returned: "RT", disposed: "AD" };
+const PREFIX: Record<Kind, string> = { opening: "OP", received: "PO", transferred: "TO", delivered: "DO", returned: "RT", disposed: "AD" };
 
 export function traceSample(mode: Mode = "demo"): TraceData {
   const r = rng(20261110), pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
@@ -90,7 +91,7 @@ export function traceSample(mode: Mode = "demo"): TraceData {
     for (let c = 0; c < count; c++, seq++) {
       const roll = r();
       // batches 5 and 9 are planted so every mode has a recalled and an expired batch to design against
-      const status: Status = seq === 5 || roll < 0.04 ? "Recalled" : seq === 9 || roll < 0.12 ? "Expired" : "Active";
+      const status: Status = seq === 5 || roll < 0.04 ? "Recalled" : seq === 9 || roll < 0.12 ? "Expired" : roll > 0.9 ? "Expiring" : "Active";
       const dispOff = status === "Recalled" ? 0 : status === "Expired" ? 3 + Math.floor(r() * 50) : -1;
       const disposeOff = sunday(dispOff) ? dispOff + 1 : dispOff;
       const recvOff = Math.max(30 + Math.floor(r() * 170), disposeOff + 14);
