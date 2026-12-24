@@ -3,21 +3,21 @@
 import { GeoComponent } from "echarts/components";
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
-import { onHand, type Status } from "../library/port/traceabilitySample";
 import { building, reach } from "./buildings";
 import { cometFrames, cometPic, cometRun, dashes, lead, leadFit, taper } from "./comet";
 import { flight, type Camera } from "./flight";
 import { block, shapesOf, spots } from "./group";
 import { KIND_ICON, shapeOf, STATUS_ICON, svg, type Shape } from "./icons";
-import { dayShort, drawn, hubOf, KIND_LABEL, lanes, onMap, placeName, placesOf, placeType, route, shownPlaces, touches, transit, type Held, type Index, type Lane, type Row } from "./model";
+import { dayShort, drawn, hubOf, KIND_LABEL, lanes, onMap, placeType, route, shownPlaces, touches, transit, type Index, type Lane, type Row } from "./model";
 import { COLOUR, MH, MW, Streets } from "./streets";
+import type { DayView, Status } from "./types";
 
 echarts.use([GeoComponent, CanvasRenderer]);
 
 export type { Camera };
 export type Layers = { flows: boolean; names: boolean; geo: boolean };
 export type MapView = {
-  index: Index; rows: Row[]; held: Held[]; batch: Row["b"] | null; plc: string | null;
+  index: Index; rows: Row[]; warn: DayView["warn"]; batch: Row["b"] | null; own: string[]; hold: Map<string, number> | null; /* an open batch: its places, and what each has on hand */ plc: string | null;
   hov: string | null; sel: string | null; // a hovered row lights its route, else the selected one
   play: { i: number; n: number; to: string; ix: Map<string, number>; qty?: number; time?: string } | null; // a lifetime or day being played shows only what has already happened; qty, time: what a step of a day stands for
   lay: Layers; left: boolean; right: boolean; // which cards cover the map
@@ -104,10 +104,10 @@ export class TraceMap {
     return { center: [(x0 + x1) / 2 + (W / 2 - cx) / k, (y0 + y1) / 2 + (H / 2 - cy) / k], zoom };
   }
   /** An open batch that stays inside one city. */
-  private get local() { const { batch: b, index: x } = this.view; return !!b && new Set([...placesOf(x, b)].map((i) => x.place.get(i)!.city)).size === 1; }
+  private get local() { const { batch: b, index: x, own } = this.view; return !!b && new Set(own.map((i) => x.place.get(i)!.city)).size === 1; }
   /** All that is shown. near: an open branch (or outlet) shows its own streets, leaving out what it moved with other cities. */
   home(near = false): Camera {
-    const v = this.view, x = v.index, own = !!v.plc, all = [...shownPlaces(x, v.rows, v.batch, v.plc)], ids = near && own ? all.filter((i) => hubOf(x, i) === hubOf(x, v.plc!)) : all;
+    const v = this.view, x = v.index, own = !!v.plc, all = [...shownPlaces(x, v.rows, v.own, v.plc)], ids = near && own ? all.filter((i) => hubOf(x, i) === hubOf(x, v.plc!)) : all;
     return this.fit(ids.length ? ids.map((i) => xy(x.place.get(i)!)) : [[0, 0], [MW, MH]], 0.4, own ? 180 : this.local && ids.length > 1 ? MAXZ : this.view.batch ? 60 : 5, own ? 3 : this.local && ids.length > 1 ? 0.3 : this.view.batch ? 2 : 12);
   }
   /** Returns how long it takes, in ms. */
@@ -125,8 +125,8 @@ export class TraceMap {
   }
   /** Whether a movement has a line to see at this camera: its places stand apart, and clear of the cards. */
   private shows(r: Row, cam: Camera): boolean {
-    const { index: x, batch, rows, left, right } = this.view, W = this.chart.getWidth(), H = this.chart.getHeight(), k = this.geoBox().width / MW * cam.zoom, moves = (id: string) => rows.filter((r) => touches(r, id)).length;
-    const items = [...shownPlaces(x, rows, batch, null)].map((id) => { const p = x.place.get(id)!, [a, b] = xy(p); return { id, shape: shapeOf(p), x: W / 2 + (a - cam.center[0]) * k, y: H / 2 + (b - cam.center[1]) * k, n: moves(id) }; }).sort((a, c) => c.n - a.n);
+    const { index: x, own, rows, left, right } = this.view, W = this.chart.getWidth(), H = this.chart.getHeight(), k = this.geoBox().width / MW * cam.zoom, moves = (id: string) => rows.filter((r) => touches(r, id)).length;
+    const items = [...shownPlaces(x, rows, own, null)].map((id) => { const p = x.place.get(id)!, [a, b] = xy(p); return { id, shape: shapeOf(p), x: W / 2 + (a - cam.center[0]) * k, y: H / 2 + (b - cam.center[1]) * k, n: moves(id) }; }).sort((a, c) => c.n - a.n);
     const [a, b] = [r.m.from, r.m.to].map((id) => items.find((i) => i.id === id)!), clear = (i: { x: number; y: number }) => i.x > (left ? 372 : 0) + 30 && i.x < W - (right ? 396 : 0) - 30 && i.y > 80 && i.y < H - 90;
     return clear(a) && clear(b) && Math.hypot(a.x - b.x, a.y - b.y) >= 300 && (this.local || !spots(items).some((g) => g.includes(a) && g.includes(b)));
   }
@@ -211,14 +211,14 @@ export class TraceMap {
     const rel = new Set(foc ? rows.filter((r) => touches(r, foc)).flatMap((r) => [r.m.from, r.m.to]) : []); // the place in focus and what it moved with
     // what moves: with a movement or place picked or hovered, only its own comets and warnings; otherwise all of them
     const scope = new Set(flows.filter((r) => (hi ? r.ids.has(hi.id) : !foc || touches(r, foc)))), hot = new Set((hi ? [hi] : foc ? rows.filter((r) => touches(r, foc)) : rows).filter((r) => r.b.status === "Recalled").flatMap((r) => [r.m.from, r.m.to]));
-    const act: Record<string, { n: number; in: number; out: number; bad?: boolean }> = {}, hold = b ? onHand(b) : null, tr: Record<string, number> = {};
-    for (const r of rows) for (const [i, d] of [[r.m.from, "out"], [r.m.to, "in"]] as const) { const a = (act[i] ??= { n: 0, in: 0, out: 0 }); a.n++; if (r.b.status === "Recalled") a.bad = true; if (transit(r.m) && d === "in") tr[i] = (tr[i] ?? 0) + r.m.qty; else a[d] += r.m.qty; }
+    // units in, out and on their way per place, as the server added them up; a picked movement stands alone, so there it is its own quantity
+    const act: Record<string, { n: number; in: number; out: number; way: number; bad?: boolean }> = {}, { hold } = v, sum = (i: string) => (!pick ? place(i).sum : i === pick.m.from ? { in: 0, out: pick.m.qty, way: 0 } : { in: transit(pick.m) ? 0 : pick.m.qty, out: 0, way: transit(pick.m) ? pick.m.qty : 0 }) ?? { in: 0, out: 0, way: 0 };
+    for (const r of rows) for (const i of [r.m.from, r.m.to]) { const a = (act[i] ??= { n: 0, ...sum(i) }); a.n++; if (r.b.status === "Recalled") a.bad = true; }
     // recalled stock turns a building red. Stock expiring soon is at nearly every branch, so it is counted on the label instead; an open batch says it on its card
-    const recalled = new Set(v.held.filter((h) => h.b.status === "Recalled").map((h) => h.at)), soon = new Map<string, string[]>();
-    if (!b) for (const h of v.held) if (h.b.status === "Expiring") (soon.get(h.at) ?? soon.set(h.at, []).get(h.at)!).push(h.b.id);
+    const recalled = new Set(v.warn.filter((w) => w.status === "Recalled").map((w) => w.at)), soon = new Map(v.warn.filter((w) => w.status === "Expiring").map((w) => [w.at, w.n]));
     // places, grouped into clusters where they would overlap
     const prio = (a: { ring: number; act: number; n: number }) => a.ring * 1e6 + a.act * 1e3 + a.n;
-    const shown = [...(pick ? [pick.m.from, pick.m.to] : shownPlaces(x, rows, b, v.plc))].map(place); this.streets.mark(shown.map((p) => p.city));
+    const shown = [...(pick ? [pick.m.from, pick.m.to] : shownPlaces(x, rows, v.own, v.plc))].map(place); this.streets.mark(shown.map((p) => p.city));
     const items = shown.map((p) => { const a = act[p.id], [px, py] = this.px(xy(p)); return { id: p.id, shape: shapeOf(p), x: px, y: py, act: a || recalled.has(p.id) || soon.has(p.id) ? 1 : 0, n: a?.n ?? 0, ring: ends.includes(p.id) ? 1 : 0 }; }).sort((a, c) => c.act - a.act || c.n - a.n); // not by what is hovered: that must never move a marker
     const deep = cam.zoom >= MAXZ * 0.98, web = deep || (!pick && this.local && cam.zoom >= this.home().zoom * 0.5), groups = spots(items, deep).map((m) => ({ m })); // web: places still touching get leader lines instead of a group, at the zoom limit and in a batch that stays inside one city
     // leader lines: each place's pin is pushed out along its own direction from the group's centre, tied by a line to a dot at its true spot
@@ -243,7 +243,7 @@ export class TraceMap {
     };
     const badIn = (ms: typeof items) => ms.some((m) => act[m.id]?.bad || recalled.has(m.id)), warnings = (ms: typeof items): [Status, string][] => {
       const at = (ms2: typeof items) => (ms.length > 1 && ms2.length ? " in " + ms2.map((m) => place(m.id).name).join(", ") : ""); // of several places, say which holds the stock
-      return [...(badIn(ms) ? [["Recalled", "Recalled batch" + at(ms.filter((m) => recalled.has(m.id)))] as [Status, string]] : []), ...ms.filter((m) => soon.has(m.id)).map((m) => [m, soon.get(m.id)!.length] as const).sort((a, c) => c[1] - a[1]).map(([m, n]) => ["Expiring", ms.length > 1 ? `${f(n)} expiring${at([m])}` : `${f(n)} batch${n === 1 ? "" : "es"} expiring`] as [Status, string])];
+      return [...(badIn(ms) ? [["Recalled", "Recalled batch" + at(ms.filter((m) => recalled.has(m.id)))] as [Status, string]] : []), ...ms.filter((m) => soon.has(m.id)).map((m) => [m, soon.get(m.id)!] as const).sort((a, c) => c[1] - a[1]).map(([m, n]) => ["Expiring", ms.length > 1 ? `${f(n)} expiring${at([m])}` : `${f(n)} batch${n === 1 ? "" : "es"} expiring`] as [Status, string])];
     }, warnHtml = (ws: [Status, string][]) => ws.map(([s, t]) => `<span class="st">${svg(STATUS_ICON[s], 14)}${t}</span>`).join("");
     for (const g of groups) {
       // one marker per category; a picked place stands beside the others of its category
@@ -262,8 +262,8 @@ export class TraceMap {
         const dw = !!play && ids.includes(play.to);
         if (dw && n.dw !== play!.n) { pin.classList.remove("dwell"); void pin.offsetWidth; pin.classList.add("dwell"); n.dw = play!.n; } else if (!dw && n.dw != null) { pin.classList.remove("dwell"); n.dw = null; }
         const a = act[lead.id], named = single && (picked.has(lead.id) || (!mixed && (ring || webbed.has(lead.id) || (isAct && (!quiet || !!ws.length))))); // in the country view only a warning gets a label; the rest show theirs on hover
-        const html = !named ? "" : `<b>${esc(lp.name)}</b>` + (b && hold?.[lead.id] != null ? `<span class="q">${f(hold[lead.id])}</span>` : "") + warnHtml(ws)
-          + (a ? `<span class="m">${a.in ? `<span>${svg("in", 14)}${f(a.in)}</span>` : ""}${a.out ? `<span>${svg("out", 14)}${f(a.out)}</span>` : ""}${tr[lead.id] ? `<span>${svg("swap", 14)}${f(tr[lead.id])}</span>` : ""}</span>` : "");
+        const html = !named ? "" : `<b>${esc(lp.name)}</b>` + (hold?.has(lead.id) ? `<span class="q">${f(hold.get(lead.id)!)}</span>` : "") + warnHtml(ws)
+          + (a ? `<span class="m">${a.in ? `<span>${svg("in", 14)}${f(a.in)}</span>` : ""}${a.out ? `<span>${svg("out", 14)}${f(a.out)}</span>` : ""}${a.way ? `<span>${svg("swap", 14)}${f(a.way)}</span>` : ""}</span>` : "");
         say(n, html, reach(lead.shape).map((v, i) => v * lay.k * (i ? 1 : 1.35)), px, py, prio(lead), boxes.length - 1); // beside its ring on the ground (--d in trace.css), which reaches wider than the building
       });
       if (g.m.length === 1) continue;

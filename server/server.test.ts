@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 import * as pages from "./pages.ts";
 import type { User } from "./pages.ts";
-import { trace } from "./trace.ts";
+import * as trace from "./trace.ts";
 
 const url = process.env.DASHBOARD_TEST_DATABASE_URL;
 const schema = `dash_test_${randomUUID().slice(0, 8)}`;
@@ -158,95 +158,110 @@ describe.skipIf(!url)("http", () => {
 
 describe.skipIf(!url)("trace", () => {
   let pool: pg.Pool;
-  const schemaName = `dash_trace_${randomUUID().slice(0, 8)}`;
+  const schemaName = `dash_trace_${randomUUID().slice(0, 8)}`, B = (n: number) => `${n}`.padStart(12, "0"), ask = { day: "2026-01-05", branch: null, place: null, kinds: trace.KINDS, statuses: trace.STATUSES };
+  const today = async (off = 0) => (await pool.query("select (current_date + $1::int)::text as d", [off])).rows[0].d as string;
   beforeAll(async () => {
     const admin = new pg.Pool({ connectionString: url });
     await admin.query(`create schema ${schemaName}`);
     await admin.end();
     pool = new pg.Pool({ connectionString: url, options: `-c search_path=${schemaName}` });
+    // the clean tables as amhinsight-database makes them (database/trace.sql, with its own tests)
     await pool.query(`
-      create table master_branch (branch_id text, branch_name text); insert into master_branch values ('AMP','Amplas'),('MDN','Medan'),('ACH','Aceh'),('DPS','Bali');
-      create table master_product (product_id text, product_name text); insert into master_product values ('X1','Gauze');
-      create table transaction_inventory (branch_id text, product_id text, batch_id text, expiry_date date, batch_qty bigint); insert into transaction_inventory values ('ACH','X1','B1','2020-01-31',4), ('MDN','X1','B90',current_date + 90,1), ('MDN','X1','B91',current_date + 91,1);
-      create table report_customer_outlet (outlet_id bigint, branch_id text, customer_id text, outlet_name text, outlet_type text, outlet_city text, outlet_latitude float8, outlet_longitude float8);
-      insert into report_customer_outlet values (7,'ACH','1','RSUD X','Hospital (B)','Kota Banda Aceh',5.5,95.3), (8,'DPS','2','Abroad','Clinic',null,-33.7,150.9);
-      create table transaction_movement (movement_id int generated always as identity, branch_id text, movement_date date, movement_type text, document_no text, product_id text, batch_id text, expiry_date date, movement_qty numeric, partner_id text, partner_name text, partner_branch_id text, received_date date, entered_at timestamp);
-      insert into transaction_movement (branch_id, movement_date, movement_type, document_no, product_id, batch_id, expiry_date, movement_qty, partner_id, partner_name, partner_branch_id, received_date) values
-        ('AMP','2026-01-05','transfer_out','SJ/1','X1','B1','2020-01-31',-5,'9','ALEXA ACEH','ACH','2026-01-06'),
-        ('MDN','2026-01-05','transfer_in','SJ/ 1','X1','B1','2020-01-31',5,'9','MDN - IDR','MDN',null), -- Medan only books it through
-        ('MDN','2026-01-05','transfer_out','SJ/1','X1','B1','2020-01-31',-5,'9','ALEXA ACEH','ACH','2026-01-06'),
-        ('ACH','2026-01-06','transfer_in','SJ/1','X1','B1','2020-01-31',5,'9','MDN - IDR','MDN',null),
-        ('ACH','2026-01-07','delivered','F/1','X1','B1','2020-01-31',-1,'1','RSUD X',null,null),
-        ('DPS','2026-01-08','delivered','F/2','X1','NO BATCH',null,-2,'2','ABROAD',null,null),
-        ('MDN','2026-01-09','transfer_out','P/1','X1','NO BATCH',null,-3,'9','ALEXA MEDAN','MDN',null), -- to itself
-        ('MDN','2026-01-09','transfer_out','SJ/2','X1','NO BATCH',null,-3,'9','ALEXA BALI','DPS',null),
-        ('AMP','2026-01-05','received','P/9','X1','B1','2020-01-31',9,'5','PT. SENTRA ASIA GEMILANG - JKT',null,null),
-        ('AMP','2025-01-01','opening',null,'X1','B1','2020-01-31',2,null,null,null,null),
-        ('ACH','2025-01-01','opening',null,'X1','B1','2020-01-31',-1,null,null,null,null), -- a debt in the books, not stock
-        ('ACH','2026-02-01','transfer_out','SJ/ACH-AMPLS/1','X1','B2',null,-6,'9','ALEXA MEDAN','MDN','2026-02-02'), -- to Amplas by way of Medan's books
-        ('MDN','2026-02-02','transfer_in','SJ/ACH-AMPLS/1','X1','B2',null,6,'9','ALEXA ACEH','ACH',null),
-        ('MDN','2026-02-02','transfer_out','SJ/ACH-AMPLS/1','X1','B2',null,-6,'9','ALEXA MEDAN','AMP','2026-02-03'),
-        ('ACH','2026-02-05','transfer_out','SJ/ACH-AMPLS/2','X1','B2',null,-1,'9','ALEXA MEDAN','MDN','2026-02-06'), -- Medan did not send it on yet
-        ('ACH','2026-02-07','transfer_out','SJ/ACH-MDN/3','X1','B2',null,-2,'9','ALEXA MEDAN','MDN','2026-02-08'),
-        ('MDN',current_date,'transfer_out','SJ/3','X1','NO BATCH',null,-3,'9','ALEXA BALI','DPS',null);`);
+      create table trace_place (id text primary key, name text, kind text, city text, lat float8, lng float8, branch text, type text);
+      insert into trace_place values ('ACH','Aceh','branch','Aceh',5.5,95.3,null,null), ('AMP','Medan (Amplas)','warehouse','Medan',3.5,98.7,null,null), ('DPS','Bali','branch','Bali',-8.6,115.2,null,null),
+        ('O7','RSUD X','outlet','Banda Aceh',5.5,95.3,'ACH','Hospital'), ('O8','Clinic 100%','outlet','Denpasar',-8.6,115.2,'DPS','Clinic'), ('C-ACH-2','Abroad','unmapped','',0,0,'ACH','Other'), ('S-Jakarta','Jakarta','principal','',0,0,null,null), ('JKT','Jakarta','warehouse','Jakarta',-6.1,106.8,null,null);
+      create table trace_batch (id text primary key, name text, no text, expiry date, find text);
+      insert into trace_batch select id, name, no, expiry, lower(name || ' ' || no) from (values ('${B(1)}','Gauze','B1',current_date - 1), ('${B(2)}','Gauze','B90',current_date + 90), ('${B(3)}','Mask','B91',current_date + 91), ('${B(4)}','Mask','No batch',null), ('${B(5)}','Tube','B5',null)) v(id, name, no, expiry);
+      create table trace_stock (batch text, branch text, stock float8, recorded float8);
+      insert into trace_stock values ('${B(1)}','AMP',4,0), ('${B(1)}','ACH',4,5), ('${B(2)}','ACH',0,3), ('${B(2)}','DPS',0,1), ('${B(3)}','ACH',2,2);
+      create table trace_move (id int primary key, pos int, batch text, day date, kind text, qty float8, from_id text, to_id text, from_branch text, to_branch text, doc text, time text, arrived date, booked text);
+      insert into trace_move values
+        (1,1,'${B(1)}','2022-01-01','opening',2,'','AMP',null,'AMP','',null,null,null), (2,2,'${B(1)}','2026-01-05','received',9,'S-Jakarta','AMP',null,'AMP','P/9',null,null,null),
+        (3,5,'${B(1)}','2026-01-05','transferred',5,'AMP','ACH','AMP','ACH','SJ/1',null,'2026-01-06','JKT-1'), (4,3,'${B(1)}','2026-01-05','delivered',1,'ACH','O7','ACH','ACH','F/1','09:30',null,null),
+        (5,4,'${B(3)}','2026-01-05','returned',3,'O8','DPS','DPS','DPS','R/1','10:00',null,null), (6,6,'${B(4)}','2026-01-05','delivered',7,'ACH','C-ACH-2','ACH','ACH','F/2',null,null,null),
+        (7,7,'${B(4)}',current_date - 15,'transferred',4,'AMP','DPS','AMP','DPS','SJ/late',null,null,null), (8,8,'${B(4)}',current_date - 14,'transferred',6,'AMP','DPS','AMP','DPS','SJ/way',null,null,null),
+        (10,10,'${B(5)}',current_date - 3,'transferred',2,'JKT','DPS','JKT','DPS','DO/1',null,null,null), (11,11,'${B(5)}',current_date - 2,'transferred',1,'DPS','JKT','DPS','JKT','F/3',null,null,null),
+        (9,9,'${B(4)}',current_date + 1,'delivered',1,'ACH','O7','ACH','ACH','F/typo',null,null,null);`);
   });
   afterAll(async () => {
     await pool.query(`drop schema ${schemaName} cascade`);
     await pool.end();
   });
 
-  it("shows a shipment once, from where it left, and says what was never booked in", async () => {
-    const t = await trace(pool, "all"), b1 = t.batches.find((b) => b.no === "B1")!, none = t.batches.find((b) => b.no === "No batch")!;
-    expect(t.places.find((p) => p.id === "S-Jakarta")).toMatchObject({ name: "Jakarta", kind: "principal" });
-    expect(b1.moves).toEqual([
-      { day: "2025-01-01", kind: "opening", qty: 2, from: "", to: "AMP", doc: "" },
-      { day: "2026-01-05", kind: "received", qty: 9, from: "S-Jakarta", to: "AMP", doc: "P/9" },
-      { day: "2026-01-05", kind: "transferred", qty: 5, from: "AMP", to: "ACH", doc: "SJ/1", arrived: "2026-01-06" },
-      { day: "2026-01-07", kind: "delivered", qty: 1, from: "ACH", to: "O7", doc: "F/1" }]);
-    expect(b1).toMatchObject({ status: "Expired", expiry: "2020-01-31", stock: { AMP: 6, ACH: 3 }, recorded: { ACH: 4 } });
-    expect(none.moves.map((m) => [m.doc, !!m.unbooked])).toEqual([["F/2", false], ["SJ/2", true], ["SJ/3", false]]);
-    expect(t.places.filter((p) => p.city === "Medan").map((p) => p.name)).toEqual(["Medan (Amplas)", "Medan (Katamso)"]);
-    expect(["B90", "B91"].map((no) => t.batches.find((b) => b.no === no)?.status)).toEqual(["Expiring", "Active"]);
-    const kind = (id: string) => t.places.find((p) => p.id === id)?.kind;
-    expect([kind("AMP"), kind("MDN"), kind("O7"), kind("O8")]).toEqual(["warehouse", "branch", "outlet", "unmapped"]);
+  it("opens with the days there are and our own places, and hides a day still to come", async () => {
+    const s = await trace.start(pool, "all");
+    expect(s).toMatchObject({ first: "2026-01-05", last: await today(-2), empty: false });
+    expect(s.branches.map((p) => p.id)).toEqual(["ACH", "DPS", "JKT", "AMP"]);
+    expect((await trace.day(pool, "all", { ...ask, day: await today(1) }))!.rows).toEqual([]);
   });
 
-  it("gives an entry time only when a document was typed in on its own day, and orders the day by it", async () => {
-    await pool.query(`insert into transaction_movement (branch_id, movement_date, movement_type, document_no, product_id, batch_id, movement_qty, partner_id, partner_name, entered_at) values
-      ('ACH','2026-03-02','delivered','F/late','X1','B3',-1,'1','RSUD X','2026-03-04 08:00'), ('ACH','2026-03-02','delivered','F/two','X1','B3',-1,'1','RSUD X','2026-03-02 14:05'),
-      ('ACH','2026-03-02','delivered','F/one','X1','B3',-1,'1','RSUD X','2026-03-02 09:30:59'), ('ACH','2026-03-02','received','P/1','X1','B3',5,'5','SUPPLIER','2026-03-02 16:00')`);
-    const moves = (await trace(pool, "all")).batches.find((b) => b.no === "B3")!.moves;
-    expect(moves.map((m) => [m.doc, m.time])).toEqual([["P/1", "16:00"], ["F/one", "09:30"], ["F/two", "14:05"], ["F/late", undefined]]);
+  it("answers a day in the order it was typed in, with its counts and what each place moved", async () => {
+    const d = (await trace.day(pool, "all", ask))!;
+    expect(d.rows.map((r) => r.m.doc)).toEqual(["F/1", "R/1", "SJ/1", "F/2"]);
+    expect(d.rows[2]).toEqual({ id: "3", b: { id: B(1), name: "Gauze", no: "B1", expiry: await today(-1), status: "Expired" }, m: { day: "2026-01-05", kind: "transferred", qty: 5, from: "AMP", to: "ACH", doc: "SJ/1", arrived: "2026-01-06", booked: "JKT-1" } });
+    expect([d.counts, d.branches]).toEqual([{ delivered: 2, transferred: 1, returned: 1 }, { ACH: 3, AMP: 1, DPS: 1 }]);
+    expect(d.places.find((p) => p.id === "ACH")!.sum).toEqual({ in: 5, out: 1, way: 0 }); // what went to a customer without a position has no line
+    expect(d.warn).toHaveLength(3);
+    expect(d.warn).toEqual(expect.arrayContaining([{ at: "ACH", status: "Expired", n: 1 }, { at: "ACH", status: "Expiring", n: 1 }, { at: "DPS", status: "Expiring", n: 1 }]));
   });
 
-  it("follows a delivery note to Amplas through Medan's books", async () => {
-    const moves = (await trace(pool, "all")).batches.find((b) => b.no === "B2")!.moves;
-    expect(moves.map((m) => [m.from, m.to, m.qty, m.arrived])).toEqual([["ACH", "AMP", 6, "2026-02-03"], ["ACH", "AMP", 1, "2026-02-06"], ["ACH", "MDN", 2, "2026-02-08"]]);
+  it("filters in the query, and counts the kinds before they are filtered", async () => {
+    const d = (await trace.day(pool, "all", { ...ask, branch: "ACH", kinds: ["delivered"], statuses: ["Expired"] }))!;
+    expect([d.rows.map((r) => r.m.doc), d.counts, d.branches.DPS, d.warn]).toEqual([["F/1"], { delivered: 1, transferred: 1 }, 1, [{ at: "ACH", status: "Expired", n: 1 }]]);
   });
 
-  it("takes a receipt under another number for the delivery note with the same goods, once", async () => {
-    await pool.query(`insert into transaction_movement (branch_id, movement_date, movement_type, document_no, product_id, batch_id, expiry_date, movement_qty, partner_name, partner_branch_id) values
-      ('MDN','2026-04-01','transfer_out','SJ/9','X1','C1','2030-01-31',-5,'ALEXA BALI','DPS'), ('MDN','2026-04-01','transfer_out','SJ/9','X1','C2','2030-01-31',-7,'ALEXA BALI','DPS'),
-      ('DPS','2026-04-03','received','JAKARTA-1','X1','C1 / 01-2030','2030-01-01',5,'JKT-IDR',null), ('DPS','2026-04-03','received','JAKARTA-1','X1','C2 ( JAN 30 )','2030-01-31',7,'JKT-IDR',null),
-      ('MDN','2026-04-01','transfer_out','SJ/10','X1','C3','2030-01-31',-4,'ALEXA BALI','DPS'), ('DPS','2026-04-02','received','P/7','X1','C3','2030-01-31',4,'A SUPPLIER',null), -- bought, not ours
-      ('MDN','2026-04-01','transfer_out','SJ/11','X1','C4','2030-01-31',-3,'ALEXA BALI','DPS'), ('DPS','2026-04-02','transfer_in','A','X1','C4','2030-01-31',3,'MDN-IDR','MDN'), ('DPS','2026-04-03','transfer_in','B','X1','C4','2030-01-31',3,'MDN-IDR','MDN')`); // either could be it
-    const t = await trace(pool, "all"), of = (no: string) => t.batches.find((b) => b.no === no)!.moves.map((m) => [m.kind, m.qty, m.arrived, m.booked, m.unbooked]);
-    expect(of("C1")).toEqual([["transferred", 5, "2026-04-03", "JAKARTA-1", undefined]]);
-    expect(of("C2")).toEqual([["transferred", 7, "2026-04-03", "JAKARTA-1", undefined]]);
-    expect(of("C3")).toEqual([["transferred", 4, undefined, undefined, true], ["received", 4, undefined, undefined, undefined]]);
-    expect(of("C4")).toEqual([["transferred", 3, undefined, undefined, true]]);
+  it("answers one place's day with its units and the stock that needs action, the first to act on first", async () => {
+    const d = (await trace.day(pool, "all", { ...ask, place: "ACH" }))!;
+    expect(d.place).toMatchObject({ batches: 2, in: 5, out: 8 });
+    expect(d.place!.held.map((h) => [h.b.no, h.qty])).toEqual([["B90", 3], ["B1", 5]]);
+    expect(await trace.day(pool, "all", { ...ask, place: "C-ACH-2" })).toBeNull();
+    expect(await trace.day(pool, "all", { ...ask, place: "nowhere" })).toBeNull();
   });
 
-  it("joins batch names that differ by the expiry only when the expiry agrees", async () => {
-    await pool.query(`insert into transaction_inventory values ('ACH','X1','D1','2030-01-31',2), ('MDN','X1','D1 / 01-2030','2030-01-01',3), ('DPS','X1','D1 (JAN 30)','2030-01-30',4), ('DPS','X1','D1 ( MAR 32 )','2032-03-31',9), ('DPS','X1','D1 (RUSAK)','2030-01-31',1)`);
-    const d = (await trace(pool, "all")).batches.filter((b) => b.no.startsWith("D1")).map((b) => [b.no, b.recorded]);
-    expect(Object.fromEntries(d)).toEqual({ D1: { ACH: 2, MDN: 3, DPS: 4 }, "D1 ( MAR 32 )": { DPS: 9 }, "D1 (RUSAK)": { DPS: 1 } });
+  it("answers a batch's whole life, with its stock and what is on its way", async () => {
+    const b = (await trace.batch(pool, "all", B(1)))!, way = (await trace.batch(pool, "all", B(4)))!;
+    expect(b.rows.map((r) => r.m.kind)).toEqual(["opening", "received", "transferred", "delivered"]);
+    expect([b.onHand, b.moved, b.openings, b.own.sort()]).toEqual([8, 3, 1, ["ACH", "AMP", "O7"]]);
+    expect(b.stock).toEqual([{ at: "ACH", qty: 4, recorded: 5 }, { at: "AMP", qty: 4, recorded: 0 }]);
+    expect(way.rows.map((r) => [r.m.doc, !!r.m.unbooked])).toEqual([["F/2", false], ["SJ/late", true], ["SJ/way", false]]);
+    expect([way.transit, way.ways, way.stock.map((s) => s.at)]).toEqual([6, [{ from: "AMP", to: "DPS", qty: 6 }], ["AMP", "DPS"]]);
+    expect(way.places.find((p) => p.id === "DPS")!.sum).toEqual({ in: 4, out: 0, way: 6 });
+    expect(await trace.batch(pool, "all", B(99))).toBeNull();
+    const status = async (n: number) => (await trace.batch(pool, "all", B(n)))!.batch.status;
+    expect(await Promise.all([1, 2, 3, 4].map(status))).toEqual(["Expired", "Expiring", "Active", "Active"]);
+  });
+
+  it("does not call Jakarta's stock zero, as it is not known", async () => {
+    const b = (await trace.batch(pool, "all", B(5)))!;
+    expect([b.transit, b.onHand, b.stock]).toEqual([3, 0, [{ at: "DPS", qty: 0, recorded: 0 }, { at: "JKT", qty: null, recorded: null }]]);
+    expect((await trace.batch(pool, ["DPS"], B(5)))!.rows.map((r) => r.m.doc)).toEqual(["DO/1", "F/3"]); // a branch sees what Jakarta sent it
+  });
+
+  it("finds batches, places and documents, and takes % as it is typed", async () => {
+    const of = async (q: string) => { const v = await trace.find(pool, "all", q); return [v.batches.map((b) => b.no), v.places.map((p) => p.id), v.documents.map((d) => d.doc)]; };
+    expect(await of(" GAUZE ")).toEqual([["B1", "B90"], [], []]);
+    expect(await of("%")).toEqual([[], ["O8"], []]);
+    expect(await of("sj/")).toEqual([[], [], ["SJ/way", "SJ/late", "SJ/1"]]);
+    expect(await of("p/9")).toEqual([[], [], []]); // how a batch came in is only in its lifetime
   });
 
   it("gives a person only their branches, and nothing without any", async () => {
-    const t = await trace(pool, ["ACH"]);
-    expect(t.batches.flatMap((b) => b.moves).every((m) => m.from === "ACH" || m.to === "ACH")).toBe(true);
-    expect(t.batches.flatMap((b) => [...Object.keys(b.stock!), ...Object.keys(b.recorded)]).every((id) => id === "ACH")).toBe(true);
-    expect((await trace(pool, [])).batches).toEqual([]);
+    const d = (await trace.day(pool, ["DPS"], ask))!, b = (await trace.batch(pool, ["ACH"], B(1)))!;
+    expect([d.rows.map((r) => r.m.doc), d.warn.map((w) => w.at)]).toEqual([["R/1"], ["DPS"]]);
+    expect([b.rows.map((r) => r.m.doc), b.stock.map((s) => s.at), b.onHand]).toEqual([["SJ/1", "F/1"], ["ACH"], 4]);
+    expect([await trace.batch(pool, ["DPS"], B(1)), await trace.day(pool, ["DPS"], { ...ask, place: "O7" })]).toEqual([null, null]);
+    expect(await trace.find(pool, ["DPS"], "gauze")).toMatchObject({ batches: [{ no: "B90" }] });
+    expect((await trace.start(pool, [])).empty).toBe(true);
+    expect((await trace.day(pool, [], ask))!).toMatchObject({ rows: [], warn: [], counts: {} });
+    expect([await trace.batch(pool, [], B(1)), await trace.find(pool, [], "sj/")]).toEqual([null, { batches: [], places: [], documents: [] }]);
+  });
+
+  it("refuses a question that makes no sense, over HTTP too", async () => {
+    const server = createApp(pool, { origins: [], admins: [], devAuth: true, data: pool, secure: false });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const get = async (path: string) => (await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/trace${path}`)).status;
+    const paths = ["", "/day?day=2026-01-05", `/batch/${B(1)}`, "/find?q=gauze", "/day", "/day?day=2026-02-30", "/day?day=2026-01-05&kinds=opening", "/find?q=", "/batch/1", `/batch/${B(99)}`, "/other"];
+    expect(await Promise.all(paths.map(get))).toEqual([200, 200, 200, 200, 400, 400, 400, 400, 404, 404, 404]);
+    await new Promise((done) => server.close(done));
   });
 });

@@ -1,5 +1,5 @@
 // The Trace screen's icons: the paths drawn in the design (prototypes/traceability-mockup.html). One source, used as a string by the map (its pins are plain DOM) and as a component by the cards.
-import type { Kind, OutletType, Place, Status } from "../library/port/traceabilitySample";
+import type { Kind, OutletType, Place, Status } from "./types";
 import { building } from "./buildings";
 
 const D = {
@@ -18,7 +18,7 @@ const D = {
   route: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h5a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h5"/>', doc: '<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>',
 };
 export type IconName = keyof typeof D;
-export const KIND_ICON: Record<Kind, IconName> = { opening: "box", received: "in", transferred: "swap", delivered: "out", returned: "back", disposed: "bin" };
+export const KIND_ICON: Record<Kind, IconName> = { opening: "box", received: "in", transferred: "swap", delivered: "out", returned: "back" };
 export const STATUS_ICON: Record<Status, IconName> = { Active: "ok", Expired: "clock", Expiring: "clock", Recalled: "alert" };
 
 // Places are small buildings on the map, one per kind of place

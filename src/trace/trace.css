@@ -94,6 +94,9 @@
 .t-ttl { font-weight: 600; font-size: 15px; line-height: 20px; }
 .t-dt { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
 .t-bd { flex: 1; min-height: 0; overflow: auto; padding: 4px 8px 12px; }
+/* an answer usually takes a few milliseconds; only a slow one lets what it replaces fade back */
+.t-bd { transition: opacity 160ms var(--out); }
+.t-root[aria-busy] .t-bd { opacity: .5; transition-delay: 400ms; }
 .t-ft { padding: 10px 14px; display: flex; gap: 8px; }
 .t-kk { display: flex; flex-wrap: wrap; gap: 6px; }
 .t-kb { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 13px; cursor: pointer; transition: background 120ms; }

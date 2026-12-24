@@ -4,7 +4,7 @@ import type { Pool } from "pg";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 import * as pages from "./pages.ts";
-import { trace, type Scope } from "./trace.ts";
+import * as trace from "./trace.ts";
 import { HttpError, type User } from "./pages.ts";
 
 export type Config = {
@@ -33,6 +33,24 @@ async function text(req: IncomingMessage) {
 const json = async (req: IncomingMessage) => {
   try { return JSON.parse((await text(req)) || "null"); } catch (e) { throw e instanceof HttpError ? e : new HttpError(400); }
 };
+
+// One click in Trace is one of these, and one query
+function traceView(data: Pool, scope: trace.Scope, path: string, q: URLSearchParams) {
+  if (!path) return trace.start(data, scope);
+  if (path === "/find") {
+    const words = q.get("q")?.trim() ?? "";
+    if (!words || words.length > 100) throw new HttpError(400);
+    return trace.find(data, scope, words);
+  }
+  if (path === "/day") {
+    const day = q.get("day") ?? "", among = (name: string, all: string[]) => { const v = q.get(name)?.split(",") ?? all; if (v.some((s) => !all.includes(s))) throw new HttpError(400); return v; };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || isNaN(+new Date(day)) || new Date(day).toISOString().slice(0, 10) !== day) throw new HttpError(400);
+    return trace.day(data, scope, { day, branch: q.get("branch"), place: q.get("place"), kinds: among("kinds", trace.KINDS), statuses: among("statuses", trace.STATUSES) });
+  }
+  const batch = /^\/batch\/([0-9a-f]{12})$/.exec(path);
+  if (!batch) throw new HttpError(404);
+  return trace.batch(data, scope, batch[1]);
+}
 
 export function createApp(pool: Pool, cfg: Config) {
   const send = (res: ServerResponse, status: number, body?: unknown, headers: Record<string, string | string[]> = {}) => {
@@ -99,10 +117,12 @@ export function createApp(pool: Pool, cfg: Config) {
       await pool.query("delete from sessions where sub = $1", [u.sub]);
       return send(res, 204, undefined, { "set-cookie": `${COOKIE}=; HttpOnly; Path=/; Max-Age=0` });
     }
-    if (path === "/api/trace" && method === "GET") {
+    if (/^\/api\/trace(\/|$)/.test(path) && method === "GET") {
       if (!cfg.data) throw new HttpError(404);
-      const scope: Scope = cfg.devAuth ? "all" : []; // shortcut: nobody's branches are known yet, so outside development everyone gets nothing; read them from amh when it sends them
-      const body = await promisify(gzip)(JSON.stringify(await trace(cfg.data, scope)));
+      const scope: trace.Scope = cfg.devAuth ? "all" : []; // shortcut: nobody's branches are known yet, so outside development everyone gets nothing; read them from amh when it sends them
+      const view = await traceView(cfg.data, scope, path.slice("/api/trace".length), url.searchParams);
+      if (!view) throw new HttpError(404);
+      const body = await promisify(gzip)(JSON.stringify(view));
       res.writeHead(200, { "cache-control": "no-store", "content-type": "application/json", "content-encoding": "gzip" });
       return res.end(body);
     }

@@ -39,6 +39,7 @@ Rules shown in it:
 
 - A transfer with no arrival day is in transit: "In transit" chip, counted at the destination but on hand nowhere.
 - Branches often book a transfer in under another number. When a delivery note was never booked in, a receipt at its destination counts as its arrival if it came within 14 days, came from ourselves (not a supplier), has exactly the same products and quantities, shares a batch, and is the only one that fits. The row then says so on its own line, "Arrived 14 Dec, booked as JAKARTA-001", and that receipt is not shown a second time. It is a strong guess, not proof.
+- Jakarta is a warehouse of ours without a place in the reports. Goods from and to it are transfers with a line, dated and numbered by Jakarta's own delivery note where one fits the branch's receipt (batch, quantity, product and date; about 93% of the receipts since 2022), and by the receipt otherwise. A note no branch booked in reads "no receipt found". Its stock is not shown, as its books do not add up yet. What Jakarta delivers to its own customers, and to Sentra Asia Tangerang, Bandung, Bekasi and Solo, is not in Trace.
 - One batch written several ways ("20260121", "20260121 / 01-2031", "20260121 ( JAN 31 )") is one batch when the expiry falls in the same month, under its shortest name. With another expiry month, or another ending such as "( RUSAK )", it stays apart.
 - On hand per place comes from the movements in the sample. The real page takes it from the recorded stock, as not every batch has a receipt. When it differs from the recorded stock the row says "Recorded N".
 - Stock is never shown without its warehouse or branch: the On hand tile lists them, the most first ("Pekanbaru 2,669 · Aceh 1,046"), In transit says from where to where, a place's lists say "On hand in Medan (Amplas)", and labels on the map name them (`byPlace` in `src/trace/model.ts`).
@@ -56,7 +57,7 @@ Rules shown in it:
 
 ## Data
 
-Target shape: `src/library/port/traceabilitySample.ts`. The prototype generates its own history in that shape from a fixed seed (17 batches, 1 May to 16 Nov 2026, "today" fixed to 17 Nov). It plants a recalled batch with stock in transit and in disposal, expired batches, a batch whose recorded stock does not add up, and very long names. The real movement feed (nightly ETL, ADR-002: scoped `Data`, deny by default, "Data as of") is not decided.
+One click asks the server one question, and the page only shows the answer: `/api/trace` (the days there are, our own places), `/day` (a day with its filters, or one place's day), `/batch/<id>` (a batch's whole life with its stock) and `/find`. Each is one SQL query in `server/trace.ts`, with the person's branches in it; the shapes are in `src/trace/types.ts`. Counting, filtering and adding up happen in the query; only drawing, wording and the replay happen in the browser. The queries read four clean tables, `trace_move`, `trace_stock`, `trace_batch` and `trace_place`, which the nightly load makes from the raw movements (`database/trace.sql` in amhinsight-database, step L4): matching transfers with their receipts, joining batch names and placing outlets happen there, once a night.
 
 ## Dropped for now
 

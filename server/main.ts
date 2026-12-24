@@ -9,7 +9,7 @@ await pool.query(readFileSync(new URL("./schema.sql", import.meta.url), "utf8"))
 
 // The nightly load's database; every connection is read only, whatever the role may do. Without it Trace says it could not load
 const dataUrl = process.env.DASHBOARD_DATA_URL;
-const data = dataUrl ? new pg.Pool({ connectionString: dataUrl, options: "-c default_transaction_read_only=on -c work_mem=64MB" }) : undefined;
+const data = dataUrl ? new pg.Pool({ connectionString: dataUrl, options: "-c default_transaction_read_only=on" }) : undefined;
 
 const list = (v?: string) => (v ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const port = Number(process.env.PORT ?? 3101);

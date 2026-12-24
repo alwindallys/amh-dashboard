@@ -1,5 +1,5 @@
 // The moving light on a route.
-import type { Kind } from "../library/port/traceabilitySample";
+import type { Kind } from "./types";
 
 // a comet is a droplet: 24 overlapping dashes (long and thin behind, short and slightly fuller at the round head), drawn once as one picture and slid along a route
 const CM = Array.from({ length: 24 }, (_, i): [number, number, number] => [2 + 53 * (i / 23) ** 1.5, 0.04 + 0.32 * (1 - i / 23), 1 - i / 23]), TAIL = 55; // [length, opacity, head-ness]
