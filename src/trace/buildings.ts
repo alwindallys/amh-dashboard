@@ -29,13 +29,21 @@ const wholesaler = box(-22, 22, -13, 13, 0, 13, [roof("#b57b42"), "#eddcbd", "#c
 // a plain house for a customer of no category
 const other = box(-11, 11, -10, 10, 0, 15, [roof("#9aa1ad"), "#f4f4f5", "#d4d7dd"]) + left("#7d8592", 10, -3, 3, 0, 8) + right("#a9b4c4", 11, -6, 6, 5, 5);
 
+// a hall under a saw-tooth roof with a tall chimney: where goods come from
+const tooth = (x: number) => left("#eee6d8", 12, x, x + 13, 0, 12) + flat("#eee6d8", [x, 12, 12], [x + 13, 12, 12], [x + 13, 12, 20]) + right("#a9cdee", x + 13, -12, 12, 12, 8) + flat("#6b8a9a", [x, -12, 12], [x, 12, 12], [x + 13, 12, 20], [x + 13, -12, 20]);
+const factory = box(-18, -12, -11, -5, 0, 40, ["#5b3a30", "#c9775a", "#a65a41"]) + left("#fff", -5, -18, -12, 33, 3) + right("#e6dcd6", -12, -11, -5, 33, 3)
+  + [-20, -7, 6].map(tooth).join("") + right("#cdbfa8", 19, -12, 12, 0, 12) + [-17, -5].map((x) => left("#8cc3ec", 12, x, x + 7, 4, 4)).join("") + left("#7a5236", 12, 8, 16, 0, 8.5);
+// a small furnace house with a fire behind its door: where goods end
+const furnace = box(-9, -3, -8, -2, 0, 36, ["#3f434c", "#9aa1ad", "#7d8592"]) + left("#dc2626", -2, -9, -3, 29, 3) + right("#b01e1e", -3, -8, -2, 29, 3)
+  + box(-13, 13, -10, 10, 0, 14, ["#c93a3a", "#e4e4e7", "#c3c6cd"]) + left("#8f2020", 10, -13, 13, 12, 2) + right("#7a1a1a", 13, -10, 10, 12, 2) + left("#3f434c", 10, -5, 5, 0, 9) + left("#f59e0b", 10, -3.2, 3.2, 0, 5.5);
+
 // the dark outline is the same drawing behind itself, in one color and slightly thicker; it keeps light walls readable on the streets
 const outlined = (ground: string, art: string) => ground + art.replace(/style="[^"]*" stroke-width="\.7"/g, 'fill="#23273a" stroke="#23273a" stroke-width="3.4"') + art;
 // art, then how far it reaches from its spot: to each side, up and down
 const ART: Record<Shape, [string, number, number, number]> = {
   Branch: [outlined(shade(23, 14), branch), 34, 39, 24], Hospital: [outlined(shade(12, 11), hospital), 22, 44, 14], Clinic: [outlined(shade(14, 11), clinic), 26, 30, 15],
   "Retail pharmacy": [outlined(shade(11, 10), pharmacy), 26, 30, 13], Wholesaler: [outlined(shade(22, 13), wholesaler), 32, 33, 23],
-  Other: [outlined(shade(11, 10), other), 24, 28, 13],
+  Other: [outlined(shade(11, 10), other), 24, 28, 13], Supplier: [outlined(shade(20, 12), factory), 32, 43, 20], "Write-off site": [outlined(shade(13, 10), furnace), 25, 38, 15],
 };
 export const building = (k: Shape) => { const [art, w, u, d] = ART[k]; return `<svg class="t-bld" viewBox="${-w} ${-u} ${2 * w} ${u + d}" aria-hidden="true">${art}</svg>`; };
 // how far a building reaches from its spot on the map in px (to each side, up, down); outlets are drawn smaller, so a branch leads

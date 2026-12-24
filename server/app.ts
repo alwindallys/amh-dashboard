@@ -47,9 +47,9 @@ function traceView(data: Pool, scope: trace.Scope, path: string, q: URLSearchPar
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || isNaN(+new Date(day)) || new Date(day).toISOString().slice(0, 10) !== day) throw new HttpError(400);
     return trace.day(data, scope, { day, branch: q.get("branch"), place: q.get("place"), kinds: among("kinds", trace.KINDS), statuses: among("statuses", trace.STATUSES) });
   }
-  const batch = /^\/batch\/([0-9a-f]{12})$/.exec(path);
-  if (!batch) throw new HttpError(404);
-  return trace.batch(data, scope, batch[1]);
+  const one = /^\/(batch|product)\/([0-9a-f]{12})$/.exec(path);
+  if (!one) throw new HttpError(404);
+  return one[1] === "batch" ? trace.batch(data, scope, one[2]) : trace.product(data, scope, one[2], q.has("all"));
 }
 
 export function createApp(pool: Pool, cfg: Config) {

@@ -8,14 +8,15 @@ import { cometFrames, cometPic, cometRun, dashes, lead, leadFit, taper } from ".
 import { flight, type Camera } from "./flight";
 import { block, shapesOf, spots } from "./group";
 import { KIND_ICON, shapeOf, STATUS_ICON, svg, type Shape } from "./icons";
-import { dayShort, drawn, hubOf, KIND_LABEL, lanes, onMap, placeType, route, shownPlaces, touches, transit, type Index, type Lane, type Row } from "./model";
+import { dayShort } from "../lib/days";
+import { drawn, hubOf, KIND_LABEL, lanes, lifeTitle, ONE_END, onMap, placeName, placeType, shownPlaces, touches, transit, type Index, type Lane, type Row } from "./model";
 import { COLOUR, MH, MW, Streets } from "./streets";
 import type { DayView, Status } from "./types";
 
 echarts.use([GeoComponent, CanvasRenderer]);
 
 export type { Camera };
-export type Layers = { flows: boolean; names: boolean; geo: boolean };
+export type Layers = { flows: boolean; names: boolean; geo: boolean; soon: boolean };
 export type MapView = {
   index: Index; rows: Row[]; warn: DayView["warn"]; batch: Row["b"] | null; own: string[]; hold: Map<string, number> | null; /* an open batch: its places, and what each has on hand */ plc: string | null;
   hov: string | null; sel: string | null; // a hovered row lights its route, else the selected one
@@ -25,16 +26,18 @@ export type MapView = {
 export type MapHandlers = { openPlace(id: string): void; openBatch(bid: string, mid: string): void; roamed(): void; drawn(ids: Set<string>): void; zoomed(percent: number): void };
 
 const MAXZ = 6000, NS = "http://www.w3.org/2000/svg";
+const DROP = 64; // px between a place and its supplier's factory above it, or its write-off site below it: they stand beside the place, as nothing says where they are
 const CITY = 7; // pixels per sheet unit from which a city fills the screen, so its places get their labels
 const GEO: [string, number, number][] = [["Sumatra", 101.3, -0.2], ["Kalimantan", 114, 0.2], ["Sulawesi", 121.2, -2.3], ["Java", 110.2, -7.9], ["Papua", 137.5, -4.3]];
 const xy = (p: { lat: number; lng: number }): [number, number] => [(p.lng - 91) / 52 * MW, (10.5 - p.lat) / 23.8 * MH];
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const f = (n: number) => n.toLocaleString("en-US");
+const moving = (rows: Row[]) => rows.filter((r) => r.m.kind !== "writeoff"); // what counts as a movement, as in the lifetime's heading
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 type N = { el: HTMLElement; pin: HTMLElement; lab: HTMLElement; size?: [number, number]; html?: string; dw?: number | null };
 type R = { g: SVGGElement; base: SVGPathElement; gr: SVGLinearGradientElement; hit: SVGPathElement; cm: SVGSVGElement; run?: Animation; pic: string; way: string; ph: number; tip: [string, string] };
-const MANY: Record<Shape, string> = { Branch: "branches", Hospital: "hospitals", Clinic: "clinics", "Retail pharmacy": "retail pharmacies", Wholesaler: "wholesalers", Other: "other customers" };
+const MANY: Record<Shape, string> = { Branch: "branches", Hospital: "hospitals", Clinic: "clinics", "Retail pharmacy": "retail pharmacies", Wholesaler: "wholesalers", Other: "other customers", Supplier: "suppliers", "Write-off site": "write-off sites" };
 const overlap = (a: number[], b: number[]) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
 
 export class TraceMap {
@@ -128,6 +131,7 @@ export class TraceMap {
     const { index: x, own, rows, left, right } = this.view, W = this.chart.getWidth(), H = this.chart.getHeight(), k = this.geoBox().width / MW * cam.zoom, moves = (id: string) => rows.filter((r) => touches(r, id)).length;
     const items = [...shownPlaces(x, rows, own, null)].map((id) => { const p = x.place.get(id)!, [a, b] = xy(p); return { id, shape: shapeOf(p), x: W / 2 + (a - cam.center[0]) * k, y: H / 2 + (b - cam.center[1]) * k, n: moves(id) }; }).sort((a, c) => c.n - a.n);
     const [a, b] = [r.m.from, r.m.to].map((id) => items.find((i) => i.id === id)!), clear = (i: { x: number; y: number }) => i.x > (left ? 372 : 0) + 30 && i.x < W - (right ? 396 : 0) - 30 && i.y > 80 && i.y < H - 90;
+    if (r.m.kind === "received") return clear(b) && b.y > 220; if (r.m.kind === "writeoff") return clear(a) && a.y < H - 220; // with room for the building beside it
     return clear(a) && clear(b) && Math.hypot(a.x - b.x, a.y - b.y) >= 300 && (this.local || !spots(items).some((g) => g.includes(a) && g.includes(b)));
   }
   /** A step of a replay: the whole batch or day where its line shows there, else close enough to see it; it stays put when the line already shows (a day does so first, as it has many steps in one city). Returns how long the move takes. */
@@ -147,7 +151,7 @@ export class TraceMap {
   }
   zoomBy(k: number) { if (this.cam) this.flyTo({ center: this.cam.center, zoom: Math.min(MAXZ, Math.max(0.4, this.cam.zoom * k)) }); }
 
-  set(view: MapView) { this.view = { ...view, rows: view.rows.filter((r) => drawn(view.index, r)) }; if (!this.cam && this.chart.getWidth()) this.cam = this.home(true); this.render(); }
+  set(view: MapView) { this.view = { ...view, rows: view.rows.filter((r) => drawn(view.index, r)).map((r) => { const at = r.m.kind === "received" ? r.m.to : r.m.from; return ONE_END.includes(r.m.kind) ? { ...r, m: { ...r.m, from: at, to: at } } : r; }) }; this.makers = new Map(view.rows.filter((r) => r.m.kind === "received").map((r) => [r.id, placeName(view.index, r.m.from)])); /* one end on the map, and the supplier by name */ if (!this.cam && this.chart.getWidth()) this.cam = this.home(true); this.render(); }
 
   // ---- events on the places
   private click = (e: Event) => {
@@ -163,11 +167,12 @@ export class TraceMap {
     if (hp !== this.hp) { this.hp = hp; this.render(); }
     if (!on) { tip.hidden = true; return; }
     const r = t!.getBoundingClientRect(), s = this.el.stage.getBoundingClientRect();
-    if (t!.dataset.place) { const p = x.place.get(t!.dataset.place)!, n = this.view.rows.filter((r) => touches(r, p.id)).length; tip.innerHTML = `<b>${esc(p.name)}</b><span>${placeType(p)} · ${esc(p.city)}</span>${n ? `<span>${n} movement${n === 1 ? "" : "s"}</span>` : ""}`; }
-    else { const ids = t!.dataset.cl!.split(","), n = this.view.rows.filter((r) => ids.some((i) => touches(r, i))).length; tip.innerHTML = `<b>${this.count(ids)}</b><span>${esc([...new Set(ids.map((i) => x.place.get(i)!.city))].slice(0, 3).join(", "))}</span>${n ? `<span>${n} movement${n === 1 ? "" : "s"}</span>` : ""}`; }
+    if (t!.dataset.place) { const p = x.place.get(t!.dataset.place)!, n = moving(this.view.rows).filter((r) => touches(r, p.id)).length; tip.innerHTML = `<b>${esc(p.name)}</b><span>${placeType(p)} · ${esc(p.city)}</span>${n ? `<span>${n} movement${n === 1 ? "" : "s"}</span>` : ""}`; }
+    else { const ids = t!.dataset.cl!.split(","), n = moving(this.view.rows).filter((r) => ids.some((i) => touches(r, i))).length; tip.innerHTML = `<b>${this.count(ids)}</b><span>${esc([...new Set(ids.map((i) => x.place.get(i)!.city))].slice(0, 3).join(", "))}</span>${n ? `<span>${n} movement${n === 1 ? "" : "s"}</span>` : ""}`; }
     tip.style.left = r.left - s.left + r.width / 2 + "px"; tip.style.top = r.top - s.top + "px"; tip.hidden = false;
   };
 
+  private makers = new Map<string, string>(); // each receipt's supplier
   private curveBend = new Map<string, number>();
   private drawn = new Set<string>();
   private ctx = "";
@@ -212,13 +217,14 @@ export class TraceMap {
     // what moves: with a movement or place picked or hovered, only its own comets and warnings; otherwise all of them
     const scope = new Set(flows.filter((r) => (hi ? r.ids.has(hi.id) : !foc || touches(r, foc)))), hot = new Set((hi ? [hi] : foc ? rows.filter((r) => touches(r, foc)) : rows).filter((r) => r.b.status === "Recalled").flatMap((r) => [r.m.from, r.m.to]));
     // units in, out and on their way per place, as the server added them up; a picked movement stands alone, so there it is its own quantity
-    const act: Record<string, { n: number; in: number; out: number; way: number; bad?: boolean }> = {}, { hold } = v, sum = (i: string) => (!pick ? place(i).sum : i === pick.m.from ? { in: 0, out: pick.m.qty, way: 0 } : { in: transit(pick.m) ? 0 : pick.m.qty, out: 0, way: transit(pick.m) ? pick.m.qty : 0 }) ?? { in: 0, out: 0, way: 0 };
-    for (const r of rows) for (const i of [r.m.from, r.m.to]) { const a = (act[i] ??= { n: 0, ...sum(i) }); a.n++; if (r.b.status === "Recalled") a.bad = true; }
+    const onWay = pick?.m.kind === "transferred" && !pick.m.arrived;
+    const act: Record<string, { n: number; in: number; out: number; way: number; bad?: boolean }> = {}, { hold } = v, sum = (i: string) => (!pick ? place(i).sum : i === pick.m.from && pick.m.kind !== "received" ? { in: 0, out: pick.m.qty, way: 0 } : { in: onWay ? 0 : pick.m.got ?? pick.m.qty, out: 0, way: onWay ? pick.m.qty : 0 }) ?? { in: 0, out: 0, way: 0 };
+    for (const r of rows) for (const i of new Set([r.m.from, r.m.to])) { const a = (act[i] ??= { n: 0, ...sum(i) }); if (r.m.kind !== "writeoff") a.n++; if (r.b.status === "Recalled") a.bad = true; }
     // recalled stock turns a building red. Stock expiring soon is at nearly every branch, so it is counted on the label instead; an open batch says it on its card
-    const recalled = new Set(v.warn.filter((w) => w.status === "Recalled").map((w) => w.at)), soon = new Map(v.warn.filter((w) => w.status === "Expiring").map((w) => [w.at, w.n]));
+    const recalled = new Set(v.warn.filter((w) => w.status === "Recalled").map((w) => w.at)), soon = new Map(v.warn.filter((w) => v.lay.soon && w.status === "Expiring").map((w) => [w.at, w.n]));
     // places, grouped into clusters where they would overlap
     const prio = (a: { ring: number; act: number; n: number }) => a.ring * 1e6 + a.act * 1e3 + a.n;
-    const shown = [...(pick ? [pick.m.from, pick.m.to] : shownPlaces(x, rows, v.own, v.plc))].map(place); this.streets.mark(shown.map((p) => p.city));
+    const shown = [...(pick ? new Set([pick.m.from, pick.m.to]) : shownPlaces(x, rows, v.own, v.plc))].map(place); this.streets.mark(shown.map((p) => p.city));
     const items = shown.map((p) => { const a = act[p.id], [px, py] = this.px(xy(p)); return { id: p.id, shape: shapeOf(p), x: px, y: py, act: a || recalled.has(p.id) || soon.has(p.id) ? 1 : 0, n: a?.n ?? 0, ring: ends.includes(p.id) ? 1 : 0 }; }).sort((a, c) => c.act - a.act || c.n - a.n); // not by what is hovered: that must never move a marker
     const deep = cam.zoom >= MAXZ * 0.98, web = deep || (!pick && this.local && cam.zoom >= this.home().zoom * 0.5), groups = spots(items, deep).map((m) => ({ m })); // web: places still touching get leader lines instead of a group, at the zoom limit and in a batch that stays inside one city
     // leader lines: each place's pin is pushed out along its own direction from the group's centre, tied by a line to a dot at its true spot
@@ -244,7 +250,8 @@ export class TraceMap {
     const badIn = (ms: typeof items) => ms.some((m) => act[m.id]?.bad || recalled.has(m.id)), warnings = (ms: typeof items): [Status, string][] => {
       const at = (ms2: typeof items) => (ms.length > 1 && ms2.length ? " in " + ms2.map((m) => place(m.id).name).join(", ") : ""); // of several places, say which holds the stock
       return [...(badIn(ms) ? [["Recalled", "Recalled batch" + at(ms.filter((m) => recalled.has(m.id)))] as [Status, string]] : []), ...ms.filter((m) => soon.has(m.id)).map((m) => [m, soon.get(m.id)!] as const).sort((a, c) => c[1] - a[1]).map(([m, n]) => ["Expiring", ms.length > 1 ? `${f(n)} expiring${at([m])}` : `${f(n)} batch${n === 1 ? "" : "es"} expiring`] as [Status, string])];
-    }, warnHtml = (ws: [Status, string][]) => ws.map(([s, t]) => `<span class="st">${svg(STATUS_ICON[s], 14)}${t}</span>`).join("");
+    }, warnHtml = (ws: [Status, string][]) => ws.map(([s, t]) => `<span class="st">${svg(STATUS_ICON[s], 12)}${t}</span>`).join("");
+    const moves = (id: string) => !!act[id] && place(id).kind !== "outlet", count = (n: number) => `<span class="m">${f(n)} movement${n === 1 ? "" : "s"}</span>`;
     for (const g of groups) {
       // one marker per category; a picked place stands beside the others of its category
       const marks = shapesOf(g.m).flatMap((s) => { const ms = g.m.filter((m) => m.shape === s), own = ms.filter((m) => picked.has(m.id)), rest = ms.filter((m) => !picked.has(m.id)); return [...own.map((m) => [m]), ...(rest.length ? [rest] : [])]; });
@@ -261,23 +268,36 @@ export class TraceMap {
         pin.querySelector<HTMLElement>(".t-bdg")!.hidden = !bad || !!b;
         const dw = !!play && ids.includes(play.to);
         if (dw && n.dw !== play!.n) { pin.classList.remove("dwell"); void pin.offsetWidth; pin.classList.add("dwell"); n.dw = play!.n; } else if (!dw && n.dw != null) { pin.classList.remove("dwell"); n.dw = null; }
-        const a = act[lead.id], named = single && (picked.has(lead.id) || (!mixed && (ring || webbed.has(lead.id) || (isAct && (!quiet || !!ws.length))))); // in the country view only a warning gets a label; the rest show theirs on hover
+        const a = act[lead.id], named = single && (picked.has(lead.id) || (!mixed && (ring || webbed.has(lead.id) || (isAct && (!quiet || !!ws.length || moves(lead.id)))))); // in the country view only our own places and warnings get a label; the rest show theirs on hover
         const html = !named ? "" : `<b>${esc(lp.name)}</b>` + (hold?.has(lead.id) ? `<span class="q">${f(hold.get(lead.id)!)}</span>` : "") + warnHtml(ws)
-          + (a ? `<span class="m">${a.in ? `<span>${svg("in", 14)}${f(a.in)}</span>` : ""}${a.out ? `<span>${svg("out", 14)}${f(a.out)}</span>` : ""}${a.way ? `<span>${svg("swap", 14)}${f(a.way)}</span>` : ""}</span>` : "");
+          + (quiet && a ? count(a.n) : a ? `<span class="m">${a.in ? `<span>${svg("in", 12)}${f(a.in)}</span>` : ""}${a.out ? `<span>${svg("out", 12)}${f(a.out)}</span>` : ""}${a.way ? `<span>${svg("swap", 12)}${f(a.way)}</span>` : ""}</span>` : "");
         say(n, html, reach(lead.shape).map((v, i) => v * lay.k * (i ? 1 : 1.35)), px, py, prio(lead), boxes.length - 1); // beside its ring on the ground (--d in trace.css), which reaches wider than the building
       });
       if (g.m.length === 1) continue;
       // one label for all of a spot, unless a picked place there has its own
       const ids = g.m.map((m) => m.id), key = "s:" + ids.join(), ws = warnings(g.m), n = this.node(key, () => `<span hidden></span><div class="t-lab off r"></div>`), cities = [...new Set(ids.map((i) => place(i).city))];
       used.add(key); n.el.style.transform = `translate(${gx}px,${gy}px)`; n.el.classList.toggle("dim", any && !g.m.some((m) => m.ring || rel.has(m.id)));
-      const mvN = rows.filter((r) => ids.some((i) => touches(r, i))).length, named = !ids.some((i) => picked.has(i)) && g.m.some((m) => m.act) && (!quiet || !!ws.length);
-      say(n, named ? `<b>${this.count(ids)}${cities.length === 1 ? " in " + esc(cities[0]) : ""}</b>${warnHtml(ws)}${mvN ? `<span class="m">${mvN} movement${mvN === 1 ? "" : "s"}</span>` : ""}` : "", lay.box, gx, gy, prio(g.m[0]), boxes.length - 1);
+      const mvN = moving(rows).filter((r) => ids.some((i) => touches(r, i))).length, named = !ids.some((i) => picked.has(i)) && g.m.some((m) => m.act) && (!quiet || !!ws.length || ids.some(moves)), hubs = quiet ? ids.filter((i) => place(i).kind !== "outlet") : []; // from afar a spot goes by our own place there
+      say(n, named ? `<b>${hubs.length === 1 ? esc(place(hubs[0]).name) : this.count(ids) + (cities.length === 1 ? " in " + esc(cities[0]) : "")}</b>${warnHtml(ws)}${mvN ? count(mvN) : ""}` : "", lay.box, gx, gy, prio(g.m[0]), boxes.length - 1);
+    }
+    // the supplier's factory above a place it sent to, the write-off site below one that wrote off; a replay adds them as it gets there
+    const sides = new Map<string, { e: { at: number[]; tile: number[] }; up: boolean; ls: Lane[] }>();
+    if (v.lay.flows || pick) for (const r of flows) { const e = stand.get(r.m.from); if (!e || !ONE_END.includes(r.m.kind) || (play && at(r) > play.i)) continue; const k = r.m.kind + ":" + e.key, s = sides.get(k) ?? { e, up: r.m.kind === "received", ls: [] }; s.ls.push(r); sides.set(k, s); }
+    for (const [key, { e, up, ls }] of sides) {
+      const shape: Shape = up ? "Supplier" : "Write-off site", [w, u, d] = reach(shape), px = e.at[0], py = up ? e.tile[1] - 8 - DROP - d : e.tile[1] + e.tile[3] + 8 + DROP + u, name = up ? [...new Set(ls.flatMap((r) => [...r.ids].map((i) => this.makers.get(i)!)))].join(", ") : "Written off";
+      const n = this.node(key, () => `<div role="img" class="t-pin t-side" style="--bw:${w}px;--bu:${u}px;--bd:${d}px">${building(shape)}</div><div class="t-lab off r"></div>`); used.add(key); n.el.hidden = false; n.el.style.transform = `translate(${px}px,${py}px)`; n.el.classList.toggle("dim", any && !(hi ? ls.some((r) => r.ids.has(hi.id)) : ls.some((r) => touches(r, foc!))));
+      n.pin.title = up ? `${name}. Supplier, its address is not in Accurate` : "Written off. The place is not in Accurate"; n.pin.setAttribute("aria-label", n.pin.title);
+      boxes.push([px - w, py - u, 2 * w, u + d]); say(n, `<b>${esc(name)}</b>${up ? "" : `<span class="m">${f(ls.reduce((t, r) => t + r.m.qty, 0))}</span>`}`, [w, u, d], px, py, 1, boxes.length - 1);
     }
     for (const [key, n] of this.nodes) { if (/^[cs]:/.test(key) && !used.has(key)) { n.el.remove(); this.nodes.delete(key); } else if (!used.has(key)) { n.el.hidden = true; } }
     // where every line runs, also those a replay has yet to draw, so labels keep off them and never move during it
     const SW = this.chart.getWidth(), SH = this.chart.getHeight(), away = (p: number[][]) => p.every((q) => q[0] < -100) || p.every((q) => q[0] > SW + 100) || p.every((q) => q[1] < -100) || p.every((q) => q[1] > SH + 100); // wholly off the screen: a day close up has most of its places and lines there
     this.curveBend.clear(); const ways = new Map<string, { same: boolean; ends2: { at: number[]; tile: number[]; block: number[]; key: string }[]; pts: [number, number][] }>();
     if (v.lay.flows || pick) for (const r of flows) {
+      if (ONE_END.includes(r.m.kind)) {
+        const e = stand.get(r.m.to)!, [px] = e.at, y0 = r.m.kind === "received" ? e.tile[1] - 4 - DROP : e.tile[1] + e.tile[3] + 4, pts = Array.from({ length: 29 }, (_, i): [number, number] => [px, y0 + DROP * i / 28]);
+        if (!away(pts)) ways.set(r.id, { same: false, ends2: [e, e], pts }); continue;
+      }
       const [sa, sc] = [r.m.from, r.m.to].map((i) => this.px(xy(place(i)))), near = Math.hypot(sa[0] - sc[0], sa[1] - sc[1]) < 40; // spots too close for a line between them: it runs between their pushed out markers
       const same = where.get(r.m.from) === where.get(r.m.to), ends2 = [r.m.from, r.m.to].map((i) => { if (!webbed.has(i) || near) return stand.get(i)!; const [px, py] = this.px(xy(place(i))), dot = [px - 3, py - 3, 6, 6]; return { at: [px, py], tile: dot, block: dot, key: i }; }), [pa, pc] = ends2.map((e) => e.at); // to the marker itself, which may stand beside its spot
       if (same && !(ends.includes(r.m.from) && ends.includes(r.m.to))) continue; if (Math.hypot(pa[0] - pc[0], pa[1] - pc[1]) < 22) continue;
@@ -303,10 +323,10 @@ export class TraceMap {
       const way = ways.get(r.id); if (!way) continue; const { same, ends2, pts } = way, [pa, pc] = ends2.map((e) => e.at);
       const on = !!hi && r.ids.has(hi.id), tr2 = transit(r.m), w = (2 + 1.4 * r.m.qty / qmax) * (on ? 1.3 : 1), op = any && !on ? (foc && touches(r, foc) ? 1 : 0.4) : 1; // in full colour, and readable even when another leads
       const between = (k: "tile" | "block") => { const [from, to] = ends2.map((e) => [e[k][0] - 5, e[k][1] - 5, e[k][2] + 10, e[k][3] + 10]); return this.stop(this.stop(pts, to).reverse(), from).reverse(); }, long = (p: [number, number][]) => p.reduce((t, q, i) => t + (i ? Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0), 0);
-      let sp = between(same ? "tile" : "block"); if (long(sp) < 20) sp = between("tile"); // both ends stop short of the markers; blocks standing close leave no room, so there the line runs to the marker itself
+      let sp = ONE_END.includes(r.m.kind) ? pts : between(same ? "tile" : "block"); if (long(sp) < 20) sp = between("tile"); // both ends stop short of the markers; blocks standing close leave no room, so there the line runs to the marker itself
       const z = sp[sp.length - 1], d = "M" + sp.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L");
       if (on) { // beside the line, on the side it bends to, so the light is never hidden; elsewhere where a marker, a label or the line itself is in the way
-        const [mx, my] = pts[14], nx = mx - (pa[0] + pc[0]) / 2, ny = my - (pa[1] + pc[1]) / 2, n = Math.hypot(nx, ny) || 1, free = [1, 1.6].flatMap((far) => [14, 19, 9].flatMap((i) => [1, -1].map((d) => [pts[i][0] + d * far * nx / n * 56, pts[i][1] + d * far * ny / n * 22]))), [tx, ty] = free.find(([a, b]) => ![...taken, ...sp.map(([x, y]) => [x - 4, y - 4, 8, 8])].some((t) => overlap([a - 46, b - 13, 92, 26], t))) ?? free[0]; tags.push(`<div class="t-ftag${tr2 ? " t-dash" : ""}" style="left:${tx}px;top:${ty}px">${svg(KIND_ICON[r.m.kind], 14)}${f(play?.qty ?? hi!.m.qty)}${b ? " · " + dayShort(hi!.m.day) : play?.time ? " · " + play.time : ""}</div>`); }
+        const [mx, my] = pts[14], [nx, ny] = ONE_END.includes(r.m.kind) ? [1, 0] : [mx - (pa[0] + pc[0]) / 2, my - (pa[1] + pc[1]) / 2], n = Math.hypot(nx, ny) || 1, free = [ONE_END.includes(r.m.kind) ? 1.4 : 1, 1.6].flatMap((far) => [14, 19, 9].flatMap((i) => [1, -1].map((d) => [pts[i][0] + d * far * nx / n * 56, pts[i][1] + d * far * ny / n * 22]))), [tx, ty] = free.find(([a, b]) => ![...taken, ...sp.map(([x, y]) => [x - 4, y - 4, 8, 8])].some((t) => overlap([a - 46, b - 13, 92, 26], t))) ?? free[0]; tags.push(`<div class="t-ftag${tr2 ? " t-dash" : ""}" style="left:${tx}px;top:${ty}px">${svg(KIND_ICON[r.m.kind], 12)}${f(play?.qty ?? hi!.m.qty)}${b ? " · " + dayShort(hi!.m.day) : play?.time ? " · " + play.time : ""}</div>`); }
       if (long(sp) < (pick || (play && r.ids.has(v.sel!)) ? 8 : 60)) continue; // markers this close leave a scrap that looks like a stray mark; it shows once zoomed in. The movement being looked at always shows
       seen.add(r.id);
       let q = this.rts.get(r.id);
@@ -317,7 +337,7 @@ export class TraceMap {
         g.addEventListener("animationend", (e) => { if (e.animationName === "t-draw") { g.classList.remove("new"); g.children[0].removeAttribute("mask"); g.querySelector("mask")?.remove(); setTimeout(() => g.children[2].replaceChildren(), 400); this.render(); this.h.drawn(r.ids); } }); // drawn: now its comet may start
         q = { g, base: g.children[0] as SVGPathElement, gr: g.children[1] as SVGLinearGradientElement, hit: g.lastElementChild as SVGPathElement, cm: document.createElementNS(NS, "svg"), pic: "", way: "", ph: g.classList.contains("new") ? 0 : Math.random(), tip: ["", ""] }; this.rts.set(r.id, q); q.cm.setAttribute("class", "t-cm"); q.cm.dataset.k = r.m.kind; this.rt.after(q.cm);
       }
-      q.g.classList.remove("out"); q.hit.dataset.b = b || r.ids.size === 1 ? r.b.id : ""; q.hit.dataset.m = r.id; q.hit.dataset.p = r.m.to; /* a line of several batches opens the place they went to */ q.tip = [route(x, r.m), `${KIND_LABEL[r.m.kind]} · ${f(r.m.qty)}${r.ids.size > 1 ? ` · ${r.ids.size} movements` : b ? " · " + dayShort(r.m.day) : ""}${tr2 ? " · in transit" : ""}`];
+      q.g.classList.remove("out"); q.hit.dataset.b = b || r.ids.size === 1 ? r.b.id : ""; q.hit.dataset.m = r.id; q.hit.dataset.p = r.m.to; /* a line of several batches opens the place they went to */ q.tip = [lifeTitle(x, r.m), `${KIND_LABEL[r.m.kind]} · ${f(r.m.qty)}${r.ids.size > 1 ? ` · ${r.ids.size} movements` : b ? " · " + dayShort(r.m.day) : ""}${tr2 ? " · in transit" : ""}`];
       q.base.setAttribute("d", tr2 ? dashes(sp, w, [this.chart.getWidth(), H]) : taper(sp, w)); leadFit(q.g.children[2], w, long(sp)); q.g.querySelectorAll("path:not(.t-base)").forEach((p) => p.setAttribute("d", d));
       ["x1", "y1", "x2", "y2"].forEach((n, i) => q.gr.setAttribute(n, String([...sp[0], ...z][i]))); q.base.setAttribute("fill", `url(#${q.gr.id})`); // the line widens and strengthens toward its end, so direction reads without arrowheads or movement
       q.g.style.opacity = String(op);

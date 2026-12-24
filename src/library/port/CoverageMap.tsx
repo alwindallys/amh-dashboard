@@ -284,7 +284,7 @@ function LeafletOutletMap({ points, branchLocations, resetToken, onCanResetChang
       zoomControl: false, scrollWheelZoom: true, zoomAnimation: true, markerZoomAnimation: true, attributionControl: true,
       maxBounds: INDONESIA_BOUNDS, maxBoundsViscosity: 1, minZoom: 4, maxZoom: 19,
     }).setView([-2.5, 118], 4);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       crossOrigin: true, maxNativeZoom: 19, maxZoom: 19, updateWhenZooming: false,
     }).addTo(leafletMap);
@@ -524,8 +524,9 @@ function TerritoryMap({ points, branchLocations, selectedTerritoryKey, onSelectT
 
   useEffect(() => {
     let active = true;
+    // From this app's own address: inside amh a bare /data/ would ask amh
     const load = <T,>(url: string, what: string, read: (response: Response) => Promise<T>) =>
-      fetch(url).then((response) => { if (!response.ok) throw new Error(`${what} request failed (${response.status})`); return read(response); });
+      fetch(new URL(url, import.meta.url)).then((response) => { if (!response.ok) throw new Error(`${what} request failed (${response.status})`); return read(response); });
     territorySvgPromise ??= load("/data/outlet-territories.svg?v=20260818-original-geometry", "Territory SVG", (response) => response.text()).then((svg) => {
       echarts.registerMap(TERRITORY_SVG_MAP_NAME, { svg });
       const parsed = new DOMParser().parseFromString(svg, "image/svg+xml");

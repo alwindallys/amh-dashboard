@@ -19,7 +19,7 @@ export default function App({ context }: { context: RemoteContext }) {
   const [last, setLast] = useState(() => read(KEY.last));
   const [editId, setEditId] = useState<string | null>(null);
 
-  // Routes: /  /library  /library/<panel>  /trace  /trace/batch/<id>  /trace/place/<id>  /<page>  /<page>/<panel>
+  // Routes: /  /library  /library/<panel>  /trace  /trace/product/<id>  /trace/batch/<id>  /trace/place/<id>  /<page>  /<page>/<panel>
   const seg = context.route.split(/[?#]/)[0].split("/").filter(Boolean);
   const library = seg[0] === "library", trace = seg[0] === "trace";
   const page = library || trace ? undefined : pages.find((p) => p.id === seg[0]);
